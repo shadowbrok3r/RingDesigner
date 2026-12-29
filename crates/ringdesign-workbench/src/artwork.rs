@@ -347,6 +347,7 @@ mod tests {
                     decals: vec![decal],
                     feather_mm: 0.001,
                     invert: false,
+                    on_face: false,
                 };
                 for uv in [[0.2, 0.3], [0.7, 0.7], [0.8, 0.3]] {
                     let p = chart(ctx.circumference_mm, &a, &decal, uv);

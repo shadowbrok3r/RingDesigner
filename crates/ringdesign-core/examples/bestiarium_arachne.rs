@@ -1495,6 +1495,7 @@ fn crown_web(
                     decals: vec![stamp],
                     feather_mm: 0.05,
                     invert: false,
+                    on_face: false,
                 }),
             );
             e.blend = Blend::Max;

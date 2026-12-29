@@ -2,7 +2,7 @@
 //!
 //! A guided flow over `ringdesign-core`, plus the shared Workshop — the guided preview is the
 //! software rasterizer, so this binary carries no GL plumbing and the same
-//! crate could later target a browser. Choices live in [`compose::Config`],
+//! crate could later target a browser. Choices live in [`ringdesign_order::Config`],
 //! small serializable data; the finished order lands as a folder holding the
 //! design file, the order JSON, the casting sheet, a GLB and a turntable — or,
 //! in the browser, as one zip download of the same files.
@@ -13,14 +13,13 @@
 //! the UI thread, pumped from `poll` — a preview build is ~40 ms serial.
 //! Workshop CAD, release analysis, and packages use a dedicated browser worker.
 
-mod compose;
 #[cfg(target_arch = "wasm32")]
 mod web;
 
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 
-use compose::{compose, Base, Config, Stone, PATTERNS, SOLITAIRE_CUTS};
+use ringdesign_order::{compose, load_prices, order_files, Base, Config, OrderParams, Stone, PATTERNS, SOLITAIRE_CUTS};
 use ringdesign_core::alpha::AlphaLibrary;
 use ringdesign_core::castability::{FieldReport, Verdict};
 use ringdesign_core::mesh::{BuildParams, Mesh};
@@ -269,61 +268,6 @@ impl Thumbs {
     }
 }
 
-/// How an order is built: the full pass the app writes, or a small one for
-/// tests.
-struct OrderParams {
-    build: BuildParams,
-    hero_px: usize,
-    gif_frames: usize,
-    gif_px: usize,
-}
-
-impl OrderParams {
-    const FULL: OrderParams = OrderParams {
-        build: BuildParams { theta_steps: 768, profile_steps: 256, min_wall_mm: 0.5, adaptive: false, refine: None, soften_mm: 0.0 },
-        hero_px: 1280,
-        gif_frames: 36,
-        gif_px: 480,
-    };
-}
-
-/// The order's files — design, choices, sheet, GLB, hero, turntable — as
-/// name and bytes.
-fn order_files(cfg: &Config, p: &OrderParams) -> anyhow::Result<Vec<(&'static str, Vec<u8>)>> {
-    let mut lib = AlphaLibrary::builtin();
-    let d = compose(cfg);
-    d.bake_texts(&mut lib);
-    let out = ringdesign_core::mesh::build(&d, &lib, p.build);
-    let field = ringdesign_core::castability::attributed_field_report(&d, &lib, &d.draft, 192, 128);
-    let stones = ringdesign_core::stones::report(&d, field.parting_z_mm);
-    let dfm = ringdesign_core::dfm::findings_in(&d, &lib);
-    // The graph's file-writing sinks refuse a NotCastable ring and say why.
-    // This wrote the folder regardless, so the kiosk and the graph had two
-    // policies on the same question — and the shop found out at the flask.
-    if field.verdict == ringdesign_core::castability::Verdict::NotCastable {
-        anyhow::bail!(
-            "this ring will not release from a two-part sand mould, so there is nothing to send to the bench: {}",
-            field.notes.join(" ")
-        );
-    }
-    let sheet = ringdesign_core::spec::html(
-        &d,
-        &out.report,
-        &field,
-        stones.as_ref(),
-        &dfm,
-        concat!("Build-a-Ring ", env!("CARGO_PKG_VERSION")),
-    );
-    Ok(vec![
-        ("design.ring.json", library::design_json(&d)?.into_bytes()),
-        ("choices.json", serde_json::to_string_pretty(cfg)?.into_bytes()),
-        ("casting_sheet.html", sheet.into_bytes()),
-        ("ring.glb", ringdesign_core::gltf::to_glb(&out.mesh, &d.name, render::GOLD)),
-        ("hero.png", render::png_bytes(&out.mesh, 0.55, 1.12, p.hero_px, render::GOLD)?),
-        ("turntable.gif", render::turntable_gif_bytes(&out.mesh, p.gif_frames, p.gif_px, render::GOLD)?),
-    ])
-}
-
 /// The customer's name as a folder or file name.
 fn order_slug(cfg: &Config) -> String {
     let base = if cfg.customer.trim().is_empty() { "order" } else { cfg.customer.trim() };
@@ -426,7 +370,7 @@ impl App {
             saving: false,
             thumb_jobs: Thumbs::new(cc.egui_ctx.clone()),
             thumbs: std::collections::HashMap::new(),
-            prices: compose::load_prices(),
+            prices: load_prices(),
         };
         app.rebuild();
         app
@@ -461,7 +405,7 @@ impl App {
     fn save_order(&mut self) {
         self.saving = true;
         let slug = order_slug(&self.cfg);
-        let result = order_files(&self.cfg, &OrderParams::FULL).and_then(|files| deliver_order(&slug, files));
+        let result = order_files(&self.cfg, &OrderParams::FULL, None).and_then(|files| deliver_order(&slug, files));
         self.saving = false;
         self.saved_to = Some(match result {
             Ok(p) => format!("Saved to {p}"),
@@ -956,26 +900,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_order_is_six_files_and_a_slug() {
+    fn an_order_is_seven_files_and_a_slug() {
         let cfg = Config { customer: "Ada Lovelace!".into(), ..Config::default() };
         assert_eq!(order_slug(&cfg), "ada_lovelace_");
         assert_eq!(order_slug(&Config::default()), "order");
         let small = OrderParams {
             build: BuildParams { theta_steps: 96, profile_steps: 48, ..Default::default() },
+            letters: None,
             hero_px: 64,
             gif_frames: 4,
             gif_px: 32,
+            wax: false,
         };
-        let files = order_files(&cfg, &small).unwrap();
+        let files = order_files(&cfg, &small, None).unwrap();
         let names: Vec<&str> = files.iter().map(|(n, _)| *n).collect();
         assert_eq!(
             names,
-            ["design.ring.json", "choices.json", "casting_sheet.html", "ring.glb", "hero.png", "turntable.gif"]
+            ["design.ring.json", "choices.json", "casting_sheet.html", "ring.stl", "ring.glb", "hero.png", "turntable.gif"]
         );
         assert!(files.iter().all(|(_, b)| !b.is_empty()));
-        assert_eq!(&files[3].1[..4], b"glTF");
-        assert_eq!(&files[4].1[..4], b"\x89PNG");
-        assert_eq!(&files[5].1[..6], b"GIF89a");
+        assert_eq!(&files[4].1[..4], b"glTF");
+        assert_eq!(&files[5].1[..4], b"\x89PNG");
+        assert_eq!(&files[6].1[..6], b"GIF89a");
         let design = ringdesign_core::library::load_design_str(std::str::from_utf8(&files[0].1).unwrap()).unwrap();
         assert_eq!(serde_json::to_value(&design).unwrap(), serde_json::to_value(compose(&cfg)).unwrap());
         let back: Config = serde_json::from_slice(&files[1].1).unwrap();

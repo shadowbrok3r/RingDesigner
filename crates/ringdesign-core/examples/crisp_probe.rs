@@ -77,7 +77,7 @@ fn synthetic() -> ringdesign_core::RingDesign {
     d.svgs.push(ringdesign_core::svg::SvgAlpha { name: "Star".into(), svg, invert: false });
     let v = d.reference_loop().surface_len_mm * 0.5;
     let decal = Decal { theta_deg: 90.0, v_mm: v, size_mm: 6.0, rotation_deg: 0.0, height_mm: 0.4, flip: false };
-    d.layers.layers.push(LayerEntry::new("Star", Layer::Decals(DecalLayer { alpha: "Star".into(), decals: vec![decal], feather_mm: 0.0, invert: false })));
+    d.layers.layers.push(LayerEntry::new("Star", Layer::Decals(DecalLayer { alpha: "Star".into(), decals: vec![decal], feather_mm: 0.0, invert: false, on_face: false })));
     d
 }
 

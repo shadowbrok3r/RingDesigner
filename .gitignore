@@ -41,3 +41,5 @@ __pycache__/
 /.env
 
 /crates/ringdesigner-android/qnn-runtime-libs/
+/crates/ringdesign-web/dist/
+/crates/ringdesign-web/dist.new/

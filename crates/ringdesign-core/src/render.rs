@@ -353,9 +353,16 @@ pub fn write_png_parts(
     pitch: f64,
     edge: usize,
 ) -> anyhow::Result<()> {
-    let img = render_parts_ss(parts, yaw, pitch, edge, edge, 3);
-    image::save_buffer(path, &img, edge as u32, edge as u32, image::ColorType::Rgb8)?;
+    std::fs::write(path, png_parts_bytes(parts, yaw, pitch, edge)?)?;
     Ok(())
+}
+
+/// One antialiased hero frame of several parts as PNG bytes.
+pub fn png_parts_bytes(parts: &[Part], yaw: f64, pitch: f64, edge: usize) -> anyhow::Result<Vec<u8>> {
+    let img = render_parts_ss(parts, yaw, pitch, edge, edge, 3);
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::write_buffer_with_format(&mut out, &img, edge as u32, edge as u32, image::ColorType::Rgb8, image::ImageFormat::Png)?;
+    Ok(out.into_inner())
 }
 
 /// One antialiased hero frame as PNG bytes.

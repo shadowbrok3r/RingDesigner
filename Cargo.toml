@@ -7,6 +7,9 @@ members = [
     "crates/ringdesign-mcp",
     "crates/ringdesign-mcpd",
     "crates/ringdesign-configurator",
+    "crates/ringdesign-order",
+    "crates/ringdesign-web",
+    "crates/ringdesign-desk",
     "crates/ringdesign-workbench",
     "crates/ringdesign-graph",
     "crates/ringdesign-graph-ui",
@@ -30,6 +33,7 @@ license = "MIT OR Apache-2.0"
 egui-mobile-theme = { path = "vendor/egui-mobile-theme" }
 ringdesign-assets = { path = "crates/ringdesign-assets" }
 ringdesign-core = { path = "crates/ringdesign-core" }
+ringdesign-order = { path = "crates/ringdesign-order", default-features = false }
 ringdesign-mcp = { path = "crates/ringdesign-mcp" }
 ringdesign-graph = { path = "crates/ringdesign-graph" }
 ringdesign-graph-ui = { path = "crates/ringdesign-graph-ui" }
@@ -102,3 +106,12 @@ opt-level = 1
 # Mesh generation and image sampling are unusably slow unoptimized.
 [profile.dev.package."*"]
 opt-level = 3
+
+# The browser build of the designer page.
+[profile.web]
+inherits = "release"
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"

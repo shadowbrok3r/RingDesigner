@@ -384,7 +384,7 @@ fn main() {
             decals.push(Decal { theta_deg: theta, v_mm: ctx.band_v_len_mm - v_face, size_mm: size, rotation_deg: 0.0, height_mm: 0.25, flip: true });
         }
         println!("{:<22}   {name}: stretch {k:.2}, face {lo:.2}..{hi:.2} mm of metal, hook {size:.2} mm at chart v {v_face:.2}", "");
-        layers.push(DecalLayer { alpha: name.into(), decals, feather_mm: 0.25, invert: false });
+        layers.push(DecalLayer { alpha: name.into(), decals, feather_mm: 0.25, invert: false, on_face: false });
     }
     for (n, l) in layers.into_iter().enumerate() {
         d.layers.layers.push(LayerEntry::new(&format!("Curls {}", n + 1), Layer::Decals(l)));

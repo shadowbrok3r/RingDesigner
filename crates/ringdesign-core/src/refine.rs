@@ -196,8 +196,11 @@ struct Column {
 use crate::profile::ProfileSample as Sample;
 
 impl Column {
-    fn build(design: &RingDesign, _inner_r: f64, _crest_r: f64, theta_deg: f64, steps: usize) -> Self {
-        let loop_ = design.section_at(theta_deg, steps, None, None);
+    fn build(design: &RingDesign, faired: Option<&crate::FairedSections<'_>>, theta_deg: f64, steps: usize) -> Self {
+        let loop_ = match faired {
+            Some(f) => f.at(theta_deg),
+            None => design.section_at(theta_deg, steps, None, None),
+        };
         let n = loop_.len();
         let mut cum = Vec::with_capacity(n + 1);
         let mut acc = 0.0;
@@ -248,13 +251,13 @@ struct Lattice<'a> {
     lib: &'a AlphaLibrary,
     ctx: &'a FieldContext,
     inner_r: f64,
-    crest_r: f64,
     min_wall: f64,
     /// Lattice resolution: `base * 2^max_level` in each direction.
     n_u: u32,
     n_s: u32,
     /// Vertices per cached cross-section, scaled with the tolerance.
     column_steps: usize,
+    faired: Option<crate::FairedSections<'a>>,
     columns: HashMap<u32, Column>,
 }
 
@@ -266,11 +269,10 @@ impl<'a> Lattice<'a> {
         if missing.is_empty() {
             return;
         }
-        let (design, inner_r, crest_r, n_u, steps) =
-            (self.design, self.inner_r, self.crest_r, self.n_u, self.column_steps);
+        let (design, faired, n_u, steps) = (self.design, self.faired.as_ref(), self.n_u, self.column_steps);
         let build_one = |i: u32| {
             let theta = i as f64 / n_u as f64 * 360.0;
-            (i, Column::build(design, inner_r, crest_r, theta, steps))
+            (i, Column::build(design, faired, theta, steps))
         };
         #[cfg(feature = "parallel")]
         let built: Vec<(u32, Column)> = missing.into_par_iter().map(build_one).collect();
@@ -488,13 +490,13 @@ pub fn build(
         lib,
         ctx: &ctx,
         inner_r,
-        crest_r: reference.crest_radius_mm,
         min_wall: min_wall_mm.max(0.05),
         // One level finer than the deepest split, so a cell at full depth in
         // an axis still has lattice points at its midpoints and centre.
         n_u: base_u << (max_level + 1),
         n_s: base_s << (max_level + 1),
         column_steps: column_steps(params.tolerance_mm),
+        faired: design.faired_sections(column_steps(params.tolerance_mm), |_| true),
         columns: HashMap::new(),
     };
 
@@ -709,18 +711,17 @@ pub fn grid_error_mm(
     min_wall_mm: f64,
 ) -> f64 {
     let ctx = design.field_context();
-    let reference = design.reference_loop();
     let (n_theta, n_prof) = (n_theta.max(4), n_prof.max(4));
     let mut lat = Lattice {
         design,
         lib,
         ctx: &ctx,
         inner_r: design.inner_radius_mm(),
-        crest_r: reference.crest_radius_mm,
         min_wall: min_wall_mm.max(0.05),
         n_u: n_theta * 2,
         n_s: n_prof * 2,
         column_steps: COLUMN_STEPS,
+        faired: design.faired_sections(COLUMN_STEPS, |_| true),
         columns: HashMap::new(),
     };
     lat.ensure(&(0..n_theta * 2).collect());

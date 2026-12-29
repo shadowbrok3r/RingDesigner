@@ -217,7 +217,8 @@ older build would read an in-plane line as a world one and turn the region
 about the wrong axis without a word. A profile naming several regions of one
 sketch (`Profile::Regions`, `cad::picks_regions`) is fenced the same way:
 untagged serde would read `{feature, regions}` as the whole sketch and sweep
-every region. Graph, cluster and preset files carrying
+every region. A signet head with `fair_deg` and a decal layer with `on_face`
+are fenced at 6 too. Graph, cluster and preset files carrying
 an in-plane revolution are fenced the same way at their own version 2
 (`graph_to_string`, `preset_to_string`, which every writer goes through);
 every other graph file is still 1, byte for byte. A 6
@@ -2549,7 +2550,7 @@ stones, detail, review) that writes a finished order folder — design file,
 `choices.json`, casting sheet, GLB, hero PNG, turntable GIF — under
 `designs/../orders/<customer>/`. Two decisions carry the weight:
 
-- **The whole order is `compose::Config`**, a small serde struct, and
+- **The whole order is `ringdesign_order::Config`**, a small serde struct, and
   `compose()` is a pure function from it to a `RingDesign`. A web frontend
   or an order queue can carry the same struct verbatim; nothing about a
   customer's ring lives in UI state.
@@ -2574,12 +2575,35 @@ tiling — one tile spans the whole circumference, so a windowed tiling shows
 a stretched fragment. The test runs every base through both dresses
 (pattern-heavy and engraved) and holds each to the field verdict.
 
+## The customer page, and the desk that receives its quotes
+
+`crates/ringdesign-order` holds `Config`, `compose()` and `order_files()`, so
+the kiosk, the page and the quote server build the same ring from the same
+choices. `crates/ringdesign-web` is the page: core and the order crate as wasm
+in a worker, drawn by a small WebGL2 painter (`web/stage.js`), no egui.
+`crates/ringdesign-desk` (binary `quote-desk`) serves the page on one port and
+a private inbox on another, and builds each request's files in turn.
+`crates/ringdesign-desk/install.sh` builds and installs both as a user service.
+
+- **Only the page port may be public.** The inbox holds names and emails; it
+  answers this machine, or a `*.ts.net` host carrying `Tailscale-User-Login`.
+- **Signet shoulders are solved, not fixed** (`fill_shoulders`): the loft under
+  the face widens until the crest stands 1.65 mm clear of the bore. A test
+  holds every signet and the split shank to 0.85 mm walls.
+- **`SignetHead::fair_deg` averages neighbouring sections** where the face ends
+  and the loft meets the shank; 0 is the plain cut. Sections average only on
+  one shared spacing, so pass the reference loop to `section_at`, or use
+  `FairedSections` for many angles.
+- **`DecalLayer::on_face` lays a stamp out in metal mm** on the plane square to
+  its angle. The chart shears on a shield or a heart, and letters with it.
+  Those strokes cross the grid at a slant, so lettered rings build refined.
+
 ## The graph is provenance one level above `GroupLayer::recipe`
 
 `crates/ringdesign-graph` is a core-only dataflow runtime: nodes are the
 core's own calls, wires carry their values, and evaluating a graph *is*
 building the design through the same API every panel and MCP tool uses.
-It is what `compose::Config` already is for the configurator — a pure
+It is what `ringdesign_order::Config` already is for the configurator — a pure
 function to a `RingDesign` — made editable. The rules, fixed before the
 first node and recorded in the crate's lib doc:
 

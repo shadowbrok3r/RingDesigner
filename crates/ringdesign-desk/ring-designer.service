@@ -1,0 +1,16 @@
+[Unit]
+Description=Ring designer page and quote inbox
+After=network.target
+
+[Service]
+ExecStart=%h/.local/share/ring-designer/quote-desk
+Environment=QUOTE_DESK_WEB=%h/.local/share/ring-designer/web
+Restart=on-failure
+RestartSec=3
+MemoryMax=3G
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target

@@ -57,9 +57,13 @@ pub fn html(
  @media print {{ body {{ margin: 8px; }} }}
 </style></head><body>
 <h1>{name}</h1>
-<div class="dim">Size {size} • sand-cast pattern • all lengths mm</div>
+<div class="dim">Size {size} • {process} • all lengths mm</div>
 "#,
         size = esc(&design.size.display()),
+        process = match design.draft.process {
+            crate::castability::CastProcess::SandTwoPart => "sand-cast pattern",
+            crate::castability::CastProcess::LostWax => "lost-wax pattern",
+        },
     ));
 
     // --- Cast check ---------------------------------------------------------
