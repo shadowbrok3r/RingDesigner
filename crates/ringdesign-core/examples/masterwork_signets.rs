@@ -198,6 +198,7 @@ fn stamp(name: &str, alpha: &str, theta: f64, v: f64, size: f64, height: f64) ->
             }],
             feather_mm: 0.15,
             invert: false,
+            on_face: false,
         }),
     )
 }

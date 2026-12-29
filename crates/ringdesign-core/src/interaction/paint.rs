@@ -179,6 +179,7 @@ pub fn stamp_pattern(d: &mut RingDesign, lib: &AlphaLibrary, brush: &Brush, hit:
             decals,
             feather_mm: (brush.diameter_mm * 0.06).clamp(0.05, 0.4),
             invert: false,
+            on_face: false,
         }),
     );
     entry.blend = if brush.engrave {

@@ -528,6 +528,7 @@ fn main() {
         ],
         feather_mm: 0.1,
         invert: false,
+        on_face: false,
     };
     d.layers.layers.push(LayerEntry::new("Cheek eyes", Layer::Decals(eyes)));
     let count = (ctx.circumference_mm / 0.86).round() as u32;
@@ -611,6 +612,7 @@ fn main() {
         ],
         feather_mm: 0.1,
         invert: false,
+        on_face: false,
     };
     d.layers.layers.push(LayerEntry::new("Eyes", Layer::Decals(eyes)));
     let beads = (ctx.circumference_mm / 0.45).round() as u32;

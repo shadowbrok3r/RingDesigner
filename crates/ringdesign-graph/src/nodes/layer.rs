@@ -338,6 +338,7 @@ fn decals_node() -> NodeSpec {
     .field(PinSpec::list("decals", ValueKind::Json).doc("The stamps, from decal.stamp."))
     .field(PinSpec::item("feather_mm", ValueKind::Number).doc("Soft edge, mm."))
     .field(PinSpec::item("invert", ValueKind::Bool).doc("Invert the alpha."))
+    .field(PinSpec::item("on_face", ValueKind::Bool).doc("Lay the stamps out in metal mm on a signet's face instead of in the chart."))
     .build()
 }
 

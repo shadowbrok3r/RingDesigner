@@ -78,6 +78,8 @@ pub fn format_version_for(design: &RingDesign) -> u32 {
         || design.imported_base.as_ref().is_some_and(|base| crate::imported_base::PresetSource::of(&base.source).is_some())
         || design.graph.as_ref().is_some_and(template_features_in_json)
         || design.shank.bypass_fair_deg != 0.0
+        || design.shank.all_heads().any(|h| h.fair_deg != 0.0)
+        || face_decals_in_stack(&design.layers)
         || design.crisp_relief
         || design.cad.as_ref().is_some_and(|doc| doc.features.iter().any(|f| !f.component.mark))
         || design.texts.iter().any(|t| t.font == crate::text::TextFont::Textura)
@@ -96,6 +98,16 @@ fn station_gates_in_stack(stack: &crate::LayerStack, reference: bool) -> bool {
         matches!(entry.window.v_gate, VGate::Draft { .. })
             || (!reference && matches!(entry.window.v_gate, VGate::SideFaces(_)))
             || matches!(&entry.layer, Layer::Group(group) if station_gates_in_stack(&group.stack, reference))
+    })
+}
+
+/// Decals laid out on the face, which an older reader would lay in the chart.
+fn face_decals_in_stack(stack: &crate::LayerStack) -> bool {
+    use crate::field::Layer;
+    stack.layers.iter().any(|entry| match &entry.layer {
+        Layer::Decals(d) => d.on_face,
+        Layer::Group(group) => face_decals_in_stack(&group.stack),
+        _ => false,
     })
 }
 
@@ -145,6 +157,7 @@ fn bangle_size_json(value: &serde_json::Value) -> bool {
 pub fn template_features_in_json(value: &serde_json::Value) -> bool {
     const PLACEMENT: &[&str] = &["placement", "blend_mm", "theta_deg", "height_mm", "across_mm", "spin_deg", "cant_deg", "tilt_deg", "level", "part", "at", "rotation_deg", "radius_mm", "face"];
     let new_pin = |kind: &str, pin: &str| (kind == "cad.feature" && PLACEMENT.contains(&pin)) || (kind == "shank" && matches!(pin, "keys" | "bypass_fair_deg"))
+        || (kind == "head" && pin == "fair_deg") || (kind == "layer.decals" && pin == "on_face")
         || (kind == "window" && matches!(pin, "v_gate" | "draft_min_deg" | "draft_fade_deg"))
         || (kind == "layer.seatrun" && pin == "bare") || (kind == "layer.group" && pin == "clamp")
         || (kind == "layer.tiling" && matches!(pin, "grade" | "space"))
@@ -181,7 +194,7 @@ pub fn template_features_in_json(value: &serde_json::Value) -> bool {
         if matches!(kind, "base.preset" | "shank.key" | "stamp" | "stamp.top" | "stamp.row" | "design.stamps" | "cad.features" | "sketch.text")
             || kind.starts_with("stamp.outline.") || kind.starts_with("cad.op.") || kind.starts_with("path.") { return true; }
         if value.get("inputs").and_then(serde_json::Value::as_object).is_some_and(|inputs| inputs.iter().any(|(pin, v)| {
-            new_pin(kind, pin) && !v.is_null() && v.as_bool() != Some(false) && (kind != "window" || pin != "v_gate" || matches!(v.as_str(), Some("side_faces" | "draft")))
+            new_pin(kind, pin) && !v.is_null() && v.as_bool() != Some(false) && (pin != "fair_deg" || v.as_f64() != Some(0.0)) && (kind != "window" || pin != "v_gate" || matches!(v.as_str(), Some("side_faces" | "draft")))
                 && (kind != "layer.tiling" || pin != "space" || v.as_str() == Some("Hide"))
         })) { return true; }
     }

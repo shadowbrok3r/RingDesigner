@@ -192,7 +192,7 @@ fn palisade() -> RingDesign {
     // cannot leave: both are in the ring and neither is in the pattern.
     d.texts.push(TextAlpha { name: "Palisade inscription".into(), text: "PALISADE \u{b7} MMXXVI".into(), font: TextFont::Serif, tracking: 0.12 });
     let stamp = Decal { theta_deg: 270.0, v_mm: 0.5 * (low.0 + low.1), size_mm: 15.0, rotation_deg: 180.0, height_mm: 0.18, flip: false };
-    let mut e = LayerEntry::new("Maker's line, cut at the bench", Layer::Decals(DecalLayer { alpha: "Palisade inscription".into(), decals: vec![stamp], feather_mm: 0.05, invert: false }));
+    let mut e = LayerEntry::new("Maker's line, cut at the bench", Layer::Decals(DecalLayer { alpha: "Palisade inscription".into(), decals: vec![stamp], feather_mm: 0.05, invert: false, on_face: false }));
     e.blend = Blend::Subtract;
     e.bench_only = true;
     d.layers.layers.push(e);
@@ -320,7 +320,7 @@ fn oriel() -> RingDesign {
     // A fleur at the root of each shoulder, from artwork carried in the file.
     d.svgs.push(SvgAlpha { name: "Lantern fleur".into(), svg: LANTERN_FLEUR.into(), invert: false });
     let fleurs = [1.0, -1.0].map(|side: f64| Decal { theta_deg: TOP_DEG + side * 92.0, v_mm: crest, size_mm: 4.2, rotation_deg: if side > 0.0 { 90.0 } else { -90.0 }, height_mm: 0.38, flip: false });
-    let mut e = LayerEntry::new("Fleurs at the shoulder roots", Layer::Decals(DecalLayer { alpha: "Lantern fleur".into(), decals: fleurs.to_vec(), feather_mm: 0.1, invert: false }));
+    let mut e = LayerEntry::new("Fleurs at the shoulder roots", Layer::Decals(DecalLayer { alpha: "Lantern fleur".into(), decals: fleurs.to_vec(), feather_mm: 0.1, invert: false, on_face: false }));
     e.blend = Blend::Max;
     e.remap = Remap::Terrace { steps: 3, span_mm: 0.38, riser: 0.4 };
     d.layers.layers.push(e);
@@ -384,7 +384,7 @@ fn oriel() -> RingDesign {
         let low_face = 0.5 * (lo + hi) < crest;
         // Turned to read with the head uppermost, the way a ring is looked at in the hand.
         let stamp = Decal { theta_deg: 270.0, v_mm: 0.5 * (lo + hi), size_mm: 12.0, rotation_deg: 180.0, height_mm: 0.16, flip: !low_face };
-        let mut e = LayerEntry::new("Script line", Layer::Decals(DecalLayer { alpha: "Oriel inscription".into(), decals: vec![stamp], feather_mm: 0.08, invert: false }));
+        let mut e = LayerEntry::new("Script line", Layer::Decals(DecalLayer { alpha: "Oriel inscription".into(), decals: vec![stamp], feather_mm: 0.08, invert: false, on_face: false }));
         e.blend = Blend::Subtract;
         d.layers.layers.push(e);
     }

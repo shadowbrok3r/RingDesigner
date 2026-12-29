@@ -15,10 +15,11 @@ path = "src/workshop_worker.rs"
 default = ["parallel"]
 ## Threads across the build; off for wasm, where the worker becomes the
 ## remaining porting task (std::thread does not run in a browser).
-parallel = ["ringdesign-core/parallel"]
+parallel = ["ringdesign-core/parallel", "ringdesign-order/parallel"]
 
 [dependencies]
 ringdesign-core = { path = "../ringdesign-core", default-features = false }
+ringdesign-order.workspace = true
 ringdesign-workbench = { path = "../ringdesign-workbench" }
 eframe.workspace = true
 egui.workspace = true

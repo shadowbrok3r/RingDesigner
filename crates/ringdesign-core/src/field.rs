@@ -110,6 +110,8 @@ pub struct FieldContext {
     /// stands further out a chart millimetre round the ring is this many of
     /// metal — 1.15 on a signet's table.
     pub crest_scale: Option<std::sync::Arc<Vec<f32>>>,
+    /// Share of each section's surface arc at which it crosses the mid-plane, laid out like `stretch`.
+    pub middle: Option<std::sync::Arc<Vec<f32>>>,
     /// Conservative station cells in the reference chart; absent on an unmodulated band.
     pub station_gates: Option<std::sync::Arc<StationGates>>,
     /// Actual imported stock in the persistent chart, for rigid setting
@@ -164,6 +166,20 @@ impl FieldContext {
     /// what a [`SeatPadLayer`] drawn `metal_true` divides its `u` reach by.
     pub fn crest_scale(&self, theta_deg: f64) -> f64 {
         Self::station_read(self.crest_scale.as_deref(), theta_deg)
+    }
+
+    /// Metal mm across the finger from the band's mid-plane to chart `v`, on the flat of a face at a ring angle.
+    pub fn across_mm(&self, theta_deg: f64, v_mm: f64) -> f64 {
+        let middle = match self.middle.as_deref() {
+            Some(t) if !t.is_empty() => {
+                let x = theta_deg.rem_euclid(360.0) / 360.0 * t.len() as f64;
+                let i = (x.floor() as usize).min(t.len() - 1);
+                let (a, b) = (t[i] as f64, t[(i + 1) % t.len()] as f64);
+                (a + (b - a) * (x - i as f64)) * self.band_v_len_mm
+            }
+            _ => self.crest_v_mm,
+        };
+        (v_mm - middle) * self.station_stretch(theta_deg)
     }
 
     fn station_read(table: Option<&Vec<f32>>, theta_deg: f64) -> f64 {
@@ -1245,6 +1261,18 @@ pub struct LayerStack {
 }
 
 impl LayerStack {
+    /// Ring angles of every stamp laid out on a face, groups included.
+    pub fn face_stamp_angles(&self) -> Vec<f64> {
+        self.layers
+            .iter()
+            .flat_map(|e| match &e.layer {
+                Layer::Decals(d) if d.on_face => d.decals.iter().map(|s| s.theta_deg).collect(),
+                Layer::Group(g) => g.stack.face_stamp_angles(),
+                _ => Vec::new(),
+            })
+            .collect()
+    }
+
     /// Composite every enabled layer at a surface point. Returns mm of
     /// displacement along the outward normal.
     pub fn height(&self, uv: Uv, ctx: &FieldContext, lib: &AlphaLibrary) -> f64 {
@@ -2132,6 +2160,10 @@ pub struct DecalLayer {
     /// Edge fade inside each stamp's border, mm, so no stamp ends in a wall.
     pub feather_mm: f64,
     pub invert: bool,
+    /// Lay each stamp out in metal mm on the plane square to its own ring angle, as on a signet's
+    /// face, instead of in the chart. A lopsided face shears the chart.
+    #[serde(default)]
+    pub on_face: bool,
 }
 
 impl Default for DecalLayer {
@@ -2141,6 +2173,7 @@ impl Default for DecalLayer {
             decals: vec![Decal::default()],
             feather_mm: 0.3,
             invert: false,
+            on_face: false,
         }
     }
 }
@@ -2156,8 +2189,16 @@ impl DecalLayer {
         for d in self.decals.iter().take(MAX_DECALS) {
             let w = d.size_mm.max(1e-6);
             let hh = w * aspect;
-            let du = wrap_delta(uv.u - ctx.u_of_theta(d.theta_deg), ctx.circumference_mm);
-            let dv = uv.v - d.v_mm;
+            let mut du = wrap_delta(uv.u - ctx.u_of_theta(d.theta_deg), ctx.circumference_mm);
+            let mut dv = uv.v - d.v_mm;
+            if self.on_face {
+                let off = du / ctx.circumference_mm.max(1e-9) * 360.0;
+                if off.abs() > 75.0 {
+                    continue;
+                }
+                du = ctx.crest_radius_mm * ctx.crest_scale(d.theta_deg) * off.to_radians().tan();
+                dv = ctx.across_mm(d.theta_deg + off, uv.v) - ctx.across_mm(d.theta_deg, d.v_mm);
+            }
             // Quick reject on the rotation-proof bounding circle.
             let reach = 0.5 * (w * w + hh * hh).sqrt();
             if du * du + dv * dv > reach * reach {
@@ -4717,6 +4758,7 @@ mod tests {
             decals: vec![Decal { theta_deg: 90.0, v_mm: 4.0, size_mm: 4.0, ..Default::default() }],
             feather_mm: 0.5,
             invert: false,
+            on_face: false,
         };
         let u0 = c.u_of_theta(90.0);
         let centre = d.height(Uv { u: u0, v: 4.0 }, &c, &lib);

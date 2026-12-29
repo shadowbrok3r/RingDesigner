@@ -1,0 +1,16 @@
+[package]
+name = "ringdesign-order"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[features]
+default = ["parallel"]
+## Threads across the build; off for wasm.
+parallel = ["ringdesign-core/parallel"]
+
+[dependencies]
+ringdesign-core = { path = "../ringdesign-core", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true

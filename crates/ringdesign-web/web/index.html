@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en" data-metal="silver">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Design a ring | Kings of Alchemy</title>
+<meta name="description" content="Shape a ring in 3D, pick the metal and stone, and ask Kings of Alchemy for a price.">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/grenze-gotisch.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/alegreya-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="stage.js">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#panel">Skip to the choices</a>
+<header class="head">
+  <a class="wordmark" href="https://kingsofalchemy.com/">Kings of Alchemy</a>
+  <a class="back" href="https://kingsofalchemy.com/collections/all">Back to the shop</a>
+</header>
+<main class="bench">
+  <section class="look" aria-label="Your ring">
+    <canvas id="ring" tabindex="0" role="img" aria-label="Your ring in 3D. Use the arrow keys to turn it."></canvas>
+    <p class="wait" id="wait" role="status">Heating the crucible</p>
+    <div class="look__foot">
+      <p class="tally" id="tally" aria-live="polite"></p>
+      <div class="views" role="group" aria-label="View">
+        <button type="button" data-view="three">Angle</button>
+        <button type="button" data-view="front">Front</button>
+        <button type="button" data-view="top">Top</button>
+        <button type="button" data-view="side">Side</button>
+      </div>
+    </div>
+  </section>
+  <section class="panel" id="panel" tabindex="-1">
+    <h1>Design a ring</h1>
+    <p class="lede">Turn it around. Change your mind. Nothing gets poured until you say so.</p>
+    <form id="choices" autocomplete="off">
+      <fieldset class="opt" id="shapes"><legend>Shape</legend><div class="shapes" id="shape-list"></div><p class="hint" id="blurb"></p></fieldset>
+      <div class="pair">
+        <label class="opt">US size<select id="size"></select><span class="hint" id="inside"></span></label>
+        <label class="opt"><span id="width-name">Band width</span> <output id="width-out" for="width"></output><input type="range" id="width" step="0.5"></label>
+      </div>
+      <fieldset class="opt row"><legend>Metal</legend>
+        <label><input type="radio" name="metal" value="silver" checked><i class="disc disc--silver"></i>.925 silver</label>
+        <label><input type="radio" name="metal" value="bronze"><i class="disc disc--bronze"></i>Bronze</label>
+        <label><input type="radio" name="metal" value="gold"><i class="disc disc--gold"></i>24k gold plated</label>
+        <p class="hint" id="metal-note" hidden>24k gold plated over .925 silver.</p>
+      </fieldset>
+      <div id="stones">
+        <fieldset class="opt row"><legend>Stones</legend>
+          <label><input type="radio" name="stone" value="none" checked>None</label>
+          <label><input type="radio" name="stone" value="one">One on top</label>
+          <label id="row-option"><input type="radio" name="stone" value="row">All the way around</label>
+        </fieldset>
+        <div id="stone-more" class="more" hidden>
+          <fieldset class="opt row" id="cuts"><legend>Cut</legend></fieldset>
+          <fieldset class="opt row" id="settings"><legend>Setting</legend>
+            <label><input type="radio" name="setting" value="claws" checked>Claws</label>
+            <label><input type="radio" name="setting" value="collar">Metal collar</label>
+          </fieldset>
+          <fieldset class="opt row row--tight" id="colors"><legend>Color</legend></fieldset>
+          <label class="opt">Stone size <output id="gem-out" for="gem"></output><input type="range" id="gem" step="0.5"></label>
+          <p class="hint">Pick the color you want and we name the stone in the quote. Lab-grown is our usual. Ask if you want natural.</p>
+        </div>
+      </div>
+      <label class="opt" id="monogram-wrap" hidden>Letters on the face<input id="monogram" maxlength="3" size="6" placeholder="Up to 3 letters"></label>
+      <div id="sides" hidden>
+        <fieldset class="opt row"><legend>Pattern on the edges</legend><div class="row" id="patterns"></div></fieldset>
+        <label class="opt">Words on the edge<input id="engraving" maxlength="24" placeholder="Up to 24 characters"><span class="hint">Raised letters around the side of the band. They take the place of a pattern.</span></label>
+      </div>
+      <fieldset class="opt row" id="fonts" hidden><legend>Lettering</legend>
+        <label><input type="radio" name="font" value="serif" checked>Serif</label>
+        <label><input type="radio" name="font" value="script">Script</label>
+      </fieldset>
+      <p class="hint" id="undrawn" role="status" hidden></p>
+      <label class="tick" id="beads-wrap"><input type="checkbox" id="beads">A line of small beads down the middle</label>
+    </form>
+    <div class="keep"><button type="button" class="btn btn--ghost" id="copy">Copy a link to this ring</button><button type="button" class="plain" id="again">Start over</button></div>
+    <form id="ask" class="ask" novalidate>
+      <h2>Ask what it costs</h2>
+      <p>We weigh your design and email you a price. Most rings take 2 to 3 weeks to make, longer with stones.</p>
+      <p class="sum" id="sum"></p>
+      <label class="opt">Name<input name="name" autocomplete="name" maxlength="80" required></label>
+      <label class="opt">Email<input name="email" type="email" autocomplete="email" maxlength="120" required></label>
+      <label class="opt">Anything we should know?<textarea name="notes" rows="3" maxlength="1500" placeholder="Not sure of your size, need it by a date, want a natural stone"></textarea></label>
+      <label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+      <p class="wrong" id="wrong" role="alert" hidden></p>
+      <button class="btn btn--dark" id="send">Ask for a price</button>
+    </form>
+    <div class="done" id="done" tabindex="-1" hidden>
+      <h2>We have your ring</h2>
+      <p>Your design number is <strong id="ref"></strong>. We'll email a price to <span id="to"></span>.</p>
+      <button type="button" class="btn btn--ghost" id="more">Change something and ask again</button>
+    </div>
+  </section>
+</main>
+<div class="bar" id="bar"><p id="bar-say"></p><a class="btn" href="#ask">Ask for a price</a></div>
+<noscript><p class="flat">This page draws rings with JavaScript. Turn it on, or write to us from the shop's contact page.</p></noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>

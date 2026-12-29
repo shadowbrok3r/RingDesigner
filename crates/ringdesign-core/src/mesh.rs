@@ -472,6 +472,36 @@ pub(crate) fn build_band(design: &RingDesign, lib: &AlphaLibrary, params: BuildP
     let field_v = params.adaptive.then_some(&spacing.v);
     let cell_u = if design.crisp_relief { ctx.circumference_mm / n_theta as f64 } else { 0.0 };
 
+    let arcs: Vec<f64> = spacing.theta.iter().take(n_theta).map(|f| design.shank.fair_arc_deg(f * 360.0, reference.crest_radius_mm)).collect();
+    let cut = |i: usize| design.section_cut(spacing.theta[i] * 360.0, n_prof, field_v, Some(&reference), reference.crest_radius_mm);
+    let cuts: Vec<crate::profile::ProfileLoop> = if arcs.iter().all(|a| *a < 1e-3) {
+        Vec::new()
+    } else {
+        #[cfg(feature = "parallel")]
+        let all = (0..n_theta).into_par_iter().map(cut).collect();
+        #[cfg(not(feature = "parallel"))]
+        let all = (0..n_theta).map(cut).collect();
+        all
+    };
+    let faired = |i: usize| {
+        if cuts.is_empty() {
+            return cut(i);
+        }
+        let mut near = vec![(1.0, &cuts[i])];
+        for way in [1, n_theta - 1] {
+            let mut j = (i + way) % n_theta;
+            while j != i {
+                let off = crate::field::wrap_delta((spacing.theta[j] - spacing.theta[i]) * 360.0, 360.0).abs();
+                if off >= arcs[i] {
+                    break;
+                }
+                near.push((crate::profile::fair_weight(off / arcs[i]), &cuts[j]));
+                j = (j + way) % n_theta;
+            }
+        }
+        if near.len() == 1 { cuts[i].clone() } else { crate::profile::ProfileLoop::averaged(&near, &cuts[i]) }
+    };
+
     // --- Sweep: one displaced cross-section per angular step. ---
     #[cfg(feature = "parallel")]
     let theta_iter = (0..n_theta).into_par_iter();
@@ -482,9 +512,7 @@ pub(crate) fn build_band(design: &RingDesign, lib: &AlphaLibrary, params: BuildP
             let frac = spacing.theta[i];
             let theta = frac * 360.0;
             let (sin_t, cos_t) = theta.to_radians().sin_cos();
-            let m = design.modulation_at(theta, inner_r, reference.crest_radius_mm);
-            let loop_i =
-                design.profile.sample_spaced(inner_r, n_prof, &m, field_v, Some(&reference));
+            let loop_i = faired(i);
             let u = frac * ctx.circumference_mm;
 
             let mut verts = Vec::with_capacity(n_prof);
@@ -874,7 +902,7 @@ mod crisp_tests {
         d.svgs.push(crate::svg::SvgAlpha { name: "Edge".into(), svg: svg.into(), invert: false });
         let v = d.field_context().band_v_len_mm * 0.5;
         let decal = Decal { theta_deg: 90.0, v_mm: v, size_mm: 5.0, rotation_deg: 0.0, height_mm: 0.4, flip: false };
-        d.layers.layers.push(LayerEntry::new("Edge", Layer::Decals(DecalLayer { alpha: "Edge".into(), decals: vec![decal], feather_mm: 0.0, invert: false })));
+        d.layers.layers.push(LayerEntry::new("Edge", Layer::Decals(DecalLayer { alpha: "Edge".into(), decals: vec![decal], feather_mm: 0.0, invert: false, on_face: false })));
         let lib = crate::manufacturing::source_library(&d, &crate::AlphaLibrary::default()).into_owned();
         let params = BuildParams { theta_steps: 512, profile_steps: 192, ..Default::default() };
         let bare = {

@@ -1194,6 +1194,40 @@ pub struct ProfileLoop {
 }
 
 impl ProfileLoop {
+    /// The weighted mean of loops sampled alike; everything but position and direction comes from `mid`.
+    pub(crate) fn averaged(cuts: &[(f64, &ProfileLoop)], mid: &ProfileLoop) -> ProfileLoop {
+        let mut out = mid.clone();
+        let n = out.pts.len();
+        let cuts: Vec<&(f64, &ProfileLoop)> = cuts.iter().filter(|(_, l)| l.pts.len() == n).collect();
+        let total: f64 = cuts.iter().map(|(w, _)| w).sum();
+        for (i, p) in out.pts.iter_mut().enumerate() {
+            let mean = |f: fn(&ProfileSample) -> f64| cuts.iter().map(|(w, l)| w * f(&l.pts[i])).sum::<f64>() / total;
+            (p.r, p.z) = (mean(|p| p.r), mean(|p| p.z));
+            let (nr, nz) = (mean(|p| p.nr), mean(|p| p.nz));
+            let len = nr.hypot(nz);
+            if len > 1e-6 {
+                (p.nr, p.nz) = (nr / len, nz / len);
+            }
+        }
+        if let Some(top) = out.pts.iter().map(|p| p.r).max_by(f64::total_cmp) {
+            out.crest_radius_mm = top;
+        }
+        out
+    }
+
+    /// Surface arc at which the outermost metal crosses the band's mid-plane, mm.
+    pub fn middle_v_mm(&self) -> Option<f64> {
+        self.pts
+            .windows(2)
+            .filter(|w| w[0].surface && w[1].surface && (w[0].z <= 0.0) != (w[1].z <= 0.0))
+            .map(|w| {
+                let t = w[0].z / (w[0].z - w[1].z);
+                (w[0].r + (w[1].r - w[0].r) * t, w[0].v_mm + (w[1].v_mm - w[0].v_mm) * t)
+            })
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, v)| v)
+    }
+
     pub fn len(&self) -> usize {
         self.pts.len()
     }
@@ -1405,6 +1439,10 @@ pub struct SignetHead {
     /// Left at 0 by default so the factory rebuilds stay bit-identical.
     #[serde(default)]
     pub crest_round_mm: f64,
+    /// Half-arc, degrees, over which neighbouring sections are averaged where
+    /// the face ends and where a loft hands over to the shank. 0 averages nothing.
+    #[serde(default)]
+    pub fair_deg: f64,
 }
 
 fn default_loft_grow() -> f64 {
@@ -1487,6 +1525,12 @@ pub const HEAD_DOME_CROWN: f64 = 0.5;
 pub const HEAD_DOME_INSET: f64 = 0.90;
 /// Taper strength a fresh signet head starts at.
 pub const SIGNET_TAPER: f64 = 0.85;
+/// Angle off the head at which a loft hands over to the plain shank, degrees.
+const LOFT_END_DEG: f64 = 89.35;
+/// Share a section `x` of the way out along a fairing arc has in the average.
+pub(crate) fn fair_weight(x: f64) -> f64 {
+    (1.0 - x * x).max(0.0).powi(2)
+}
 /// Default rounding between a head's table and its walls, mm.
 ///
 /// The reference heart has **no sharp edges at all** outside its bore break —
@@ -1615,6 +1659,7 @@ impl Default for SignetHead {
             loft_frontal_mm: LOFT_GROW_MM,
             loft_lateral_mm: LOFT_GROW_MM,
             crest_round_mm: 0.0,
+            fair_deg: 0.0,
         }
     }
 }
@@ -1956,6 +2001,24 @@ impl ShankStyle {
         self.all_heads()
             .map(|h| (1.0 - (theta_deg - h.theta_deg).to_radians().cos()) * 0.5)
             .fold(1.0, f64::min)
+    }
+
+    /// Half-arc, degrees, over which [`SignetHead::fair_deg`] averages sections at a ring angle.
+    pub fn fair_arc_deg(&self, theta_deg: f64, base_outer_r: f64) -> f64 {
+        if self.kind != ShankKind::Signet {
+            return 0.0;
+        }
+        self.all_heads()
+            .filter(|h| h.fair_deg > 0.0)
+            .map(|h| {
+                let plane = base_outer_r + h.rise_mm.max(0.0);
+                let edge = (h.length_mm.max(0.5) * 0.5 / plane).atan().to_degrees().min(HEAD_MAX_HALF_DEG);
+                let d = crate::field::wrap_delta(theta_deg - h.theta_deg, 360.0).abs();
+                let near = |at: f64, reach: f64| 1.0 - crate::field::smootherstep(0.0, reach, (d - at).abs());
+                let fair = h.fair_deg.min(10.0);
+                (fair * near(edge, 5.0 * fair)).max(2.0 * fair * h.mix().0 * near(LOFT_END_DEG, 8.0 * fair))
+            })
+            .fold(0.0, f64::max)
     }
 
     /// The primary head and every extra, in order.
@@ -5661,6 +5724,83 @@ mod tests {
         // And the rounded head still pulls.
         let f = crate::castability::analyze_field(&rounded, &lib, &rounded.draft, 256, 128);
         assert!(f.undercut_fraction() < 5e-4, "{:.4}%", f.undercut_fraction() * 100.0);
+    }
+
+    #[test]
+    fn shared_cuts_average_to_the_same_sections() {
+        let mut d = crate::RingDesign::default();
+        d.profile.apply_style(ProfileStyle::Flat);
+        d.shank.apply_signet(14.0);
+        d.shank.head.outline = SignetOutline::Heart;
+        d.shank.head.fair_deg = 5.0;
+        let (shared, reference) = (d.faired_sections(192, |_| true).unwrap(), d.reference_loop());
+        let mut most = (0.0f64, 0.0);
+        for i in 0..720 {
+            let t = 0.5 * i as f64 + 0.07 * (i % 5) as f64;
+            let (a, b) = (shared.at(t), d.section_at(t, 192, None, Some(&reference)));
+            assert_eq!(a.len(), b.len());
+            for (p, q) in a.pts.iter().zip(&b.pts) {
+                let off = (p.r - q.r).hypot(p.z - q.z);
+                if off > most.0 { most = (off, t); }
+            }
+        }
+        assert!(most.0 < 0.01, "{} mm at {}", most.0, most.1);
+    }
+
+    #[test]
+    fn across_reads_true_millimetres_on_a_lopsided_face() {
+        for (outline, fair) in [(SignetOutline::Shield, 0.0), (SignetOutline::Shield, 5.0), (SignetOutline::Heart, 5.0)] {
+            let mut d = crate::RingDesign::default();
+            d.profile.apply_style(ProfileStyle::Flat);
+            d.profile.width_mm = 14.0;
+            d.shank.apply_signet(14.0);
+            d.shank.head.outline = outline;
+            d.shank.head.fit_length_to(14.0);
+            d.shank.head.fair_deg = fair;
+            let stamp = crate::field::DecalLayer { on_face: true, decals: vec![crate::field::Decal::default()], ..Default::default() };
+            d.layers.layers.push(crate::field::LayerEntry::new("Letters", crate::field::Layer::Decals(stamp)));
+            assert_eq!(d.layers.face_stamp_angles(), vec![90.0]);
+            let ctx = d.field_context();
+            let reference = d.reference_loop();
+            let mut most = (0.0f64, 0.0);
+            for i in 0..=60 {
+                let t = 75.0 + 0.5 * i as f64 + if i % 2 == 0 { 0.0 } else { 0.13 };
+                let s = d.section_at(t, 192, None, Some(&reference));
+                for p in s.pts.iter().filter(|p| p.surface && p.nr > 0.999 && p.z.abs() < 2.5) {
+                    let v = p.v_mm / s.surface_len_mm * ctx.band_v_len_mm;
+                    let off = (ctx.across_mm(t, v) - p.z).abs();
+                    if off > most.0 { most = (off, t); }
+                }
+            }
+            assert!(most.0 < 0.08, "{outline:?} faired {fair}: {} mm at {}", most.0, most.1);
+        }
+    }
+
+    #[test]
+    fn fairing_averages_sections_only_where_asked() {
+        let mut d = crate::RingDesign::default();
+        d.profile.apply_style(ProfileStyle::Flat);
+        d.profile.width_mm = 13.0;
+        d.shank.apply_signet(13.0);
+        d.shank.head.outline = SignetOutline::Round;
+        d.shank.head.fit_length_to(13.0);
+        let reference = d.reference_loop();
+        let inner = d.inner_radius_mm();
+        let plain = |d: &crate::RingDesign, t: f64| d.profile.sample_spaced(inner, 96, &d.modulation_at(t, inner, reference.crest_radius_mm), None, Some(&reference));
+        let radii = |l: &ProfileLoop| l.pts.iter().map(|p| p.r).collect::<Vec<_>>();
+        for t in [90.0, 121.0, 179.4, 270.0] {
+            assert_eq!(radii(&d.section_at(t, 96, None, Some(&reference))), radii(&plain(&d, t)));
+        }
+        let step = |d: &crate::RingDesign| {
+            let at = |t: f64| radii(&d.section_at(t, 96, None, Some(&reference)));
+            at(179.0).iter().zip(at(179.6)).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max)
+        };
+        let before = step(&d);
+        d.shank.head.fair_deg = 5.0;
+        assert!(step(&d) < before * 0.25, "{} against {before}", step(&d));
+        for t in [90.0, 270.0] {
+            assert_eq!(radii(&d.section_at(t, 96, None, Some(&reference))), radii(&plain(&d, t)));
+        }
     }
 
     #[test]

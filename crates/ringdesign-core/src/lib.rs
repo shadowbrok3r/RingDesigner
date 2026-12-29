@@ -692,8 +692,30 @@ impl RingDesign {
             return base.section(self, theta, steps).unwrap_or_default();
         }
         let crest = reference.map(|r|r.crest_radius_mm).unwrap_or_else(||self.reference_loop().crest_radius_mm);
-        let m = self.modulation_at(theta, self.inner_radius_mm(), crest);
-        self.profile.sample_spaced(self.inner_radius_mm(), steps, &m, density, reference)
+        let arc = self.shank.fair_arc_deg(theta, crest);
+        let mid = self.section_cut(theta, steps, density, reference, crest);
+        if arc < 1e-3 {
+            return mid;
+        }
+        const SIDE: i32 = 12;
+        let cuts: Vec<(f64, ProfileLoop)> = (-SIDE..=SIDE)
+            .map(|k| {
+                let x = k as f64 / (SIDE + 1) as f64;
+                (profile::fair_weight(x), self.section_cut(theta + arc * x, steps, density, reference, crest))
+            })
+            .collect();
+        ProfileLoop::averaged(&cuts.iter().map(|(w, l)| (*w, l)).collect::<Vec<_>>(), &mid)
+    }
+
+    /// Averaged sections at one sampling for the angles in `span`, or `None` where nothing is averaged.
+    pub(crate) fn faired_sections(&self, steps: usize, span: impl Fn(f64) -> bool) -> Option<FairedSections<'_>> {
+        (self.imported_base.is_none() && self.shank.all_heads().any(|h| h.fair_deg > 0.0)).then(|| FairedSections::new(self, steps, span))
+    }
+
+    /// One procedural section as cut, before its neighbours are averaged in.
+    pub(crate) fn section_cut(&self, theta: f64, steps: usize, density: Option<&adaptive::Density>, reference: Option<&ProfileLoop>, crest: f64) -> ProfileLoop {
+        let inner = self.inner_radius_mm();
+        self.profile.sample_spaced(inner, steps, &self.modulation_at(theta, inner, crest), density, reference)
     }
 
     /// The reference cross-section used to parameterize the height field: the
@@ -740,6 +762,7 @@ impl RingDesign {
             side_faces_cache: Default::default(),
             stretch: tables.as_ref().map(|t| t.stretch.clone()),
             crest_scale: tables.as_ref().map(|t| t.crest.clone()),
+            middle: tables.as_ref().map(|t| t.middle.clone()),
             station_gates: tables.and_then(|t| t.gates),
             imported_surface,
             imported_seats,
@@ -761,25 +784,43 @@ impl RingDesign {
         if self.imported_base.is_none() && self.shank.kind == ShankKind::Uniform && self.profile.morph.is_none() {
             return None;
         }
-        const STATIONS: usize = 360;
         const SECTION_STEPS: usize = 192;
+        // Quarter degrees under stamps laid out on a face, whole degrees elsewhere.
+        const REACH_DEG: f64 = 30.0;
+        let faces = self.layers.face_stamp_angles();
+        let fine: usize = if faces.is_empty() || self.imported_base.is_some() { 1 } else { 4 };
+        let stations = 360 * fine;
+        let under = |theta: f64| fine > 1 && faces.iter().any(|a| field::wrap_delta(theta - a, 360.0).abs() <= REACH_DEG);
         let inner = self.inner_radius_mm();
         let crest = inner + self.profile.thickness_mm;
         // Two tables in one: the section's stretch, then its crest radius over the reference's.
         let build = || {
             let reference = if self.imported_base.is_some() { self.reference_loop() } else { self.profile.sample(inner, SECTION_STEPS) };
             let (ref_len, ref_crest) = (reference.surface_len_mm.max(1e-9), reference.crest_radius_mm.max(1e-9));
-            let rows: Vec<(f32, f32)> = (0..STATIONS)
+            let shared = if fine > 1 { self.faired_sections(SECTION_STEPS, under) } else { None };
+            let mut rows: Vec<(f32, f32, f32)> = (0..stations)
                 .map(|i| {
-                    let theta = i as f64 * 360.0 / STATIONS as f64;
+                    let theta = i as f64 * 360.0 / stations as f64;
+                    if i % fine != 0 && !under(theta) {
+                        return (0.0, 0.0, 0.0);
+                    }
                     let m = self.modulation_at(theta, inner, crest);
                     if let Some(b) = &self.imported_base {
-                        return ((b.section(self, theta, SECTION_STEPS).map(|s| s.surface_len_mm).unwrap_or(ref_len) / ref_len) as f32, 1.0);
+                        return ((b.section(self, theta, SECTION_STEPS).map(|s| s.surface_len_mm).unwrap_or(ref_len) / ref_len) as f32, 1.0, (reference.crest_v_mm / ref_len) as f32);
                     }
-                    let section = self.profile.sample_mod(inner, SECTION_STEPS, &m);
-                    ((section.surface_len_mm / ref_len) as f32, (section.crest_radius_mm / ref_crest) as f32)
+                    let section = match &shared {
+                        Some(s) if under(theta) => s.at(theta),
+                        _ => self.profile.sample_mod(inner, SECTION_STEPS, &m),
+                    };
+                    let middle = section.middle_v_mm().unwrap_or(section.crest_v_mm) / section.surface_len_mm.max(1e-9);
+                    ((section.surface_len_mm / ref_len) as f32, (section.crest_radius_mm / ref_crest) as f32, middle as f32)
                 })
                 .collect();
+            for i in (0..stations).filter(|i| i % fine != 0 && !under(*i as f64 * 360.0 / stations as f64)) {
+                let (a, b) = (rows[i - i % fine], rows[(i - i % fine + fine) % stations]);
+                let t = (i % fine) as f32 / fine as f32;
+                rows[i] = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t, a.2 + (b.2 - a.2) * t);
+            }
             let gates = if self.gate_sections_are_reference() {
                 None
             } else {
@@ -796,18 +837,22 @@ impl RingDesign {
                     }
                 }
                 Some(std::sync::Arc::new(field::StationGates::build(reference.surface_len_mm, angles, |theta| {
-                    self.section_at(theta, profile::REFERENCE_PROFILE_STEPS, None, Some(&reference))
+                    if self.imported_base.is_some() {
+                        return self.section_at(theta, profile::REFERENCE_PROFILE_STEPS, None, Some(&reference));
+                    }
+                    self.section_cut(theta, profile::REFERENCE_PROFILE_STEPS, None, Some(&reference), reference.crest_radius_mm)
                 })))
             };
             StationTables {
                 stretch: std::sync::Arc::new(rows.iter().map(|r| r.0).collect()),
                 crest: std::sync::Arc::new(rows.iter().map(|r| r.1).collect()),
+                middle: std::sync::Arc::new(rows.iter().map(|r| r.2).collect()),
                 gates,
             }
         };
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        match serde_json::to_vec(&(&self.profile, &self.shank)) {
+        match serde_json::to_vec(&(&self.profile, &self.shank, &faces)) {
             Ok(bytes) => bytes.hash(&mut h),
             // A profile that cannot serialize cannot key the cache; build
             // uncached rather than serve someone else's table.
@@ -835,11 +880,74 @@ impl RingDesign {
     }
 }
 
+/// `RingDesign::section_at` for many angles: neighbours share their cuts.
+pub(crate) struct FairedSections<'a> {
+    design: &'a RingDesign,
+    reference: ProfileLoop,
+    steps: usize,
+    /// One cut per station that some average reaches.
+    cuts: Vec<Option<ProfileLoop>>,
+}
+
+impl<'a> FairedSections<'a> {
+    const STATIONS: usize = 1440;
+    const PITCH_DEG: f64 = 360.0 / Self::STATIONS as f64;
+
+    fn new(design: &'a RingDesign, steps: usize, span: impl Fn(f64) -> bool) -> Self {
+        let reference = design.reference_loop();
+        let n = Self::STATIONS;
+        let mut wanted = vec![false; n];
+        for i in 0..n {
+            let theta = i as f64 * Self::PITCH_DEG;
+            let arc = design.shank.fair_arc_deg(theta, reference.crest_radius_mm);
+            if arc >= 1e-3 && span(theta) {
+                let reach = (arc / Self::PITCH_DEG).ceil() as usize + 1;
+                (n + i - reach..=n + i + reach).for_each(|k| wanted[k % n] = true);
+            }
+        }
+        let cut = |i: usize| wanted[i].then(|| design.section_cut(i as f64 * Self::PITCH_DEG, steps, None, Some(&reference), reference.crest_radius_mm));
+        #[cfg(feature = "parallel")]
+        let cuts = {
+            use rayon::prelude::*;
+            (0..n).into_par_iter().map(cut).collect()
+        };
+        #[cfg(not(feature = "parallel"))]
+        let cuts = (0..n).map(cut).collect();
+        Self { design, reference, steps, cuts }
+    }
+
+    pub(crate) fn at(&self, theta_deg: f64) -> ProfileLoop {
+        let arc = self.design.shank.fair_arc_deg(theta_deg, self.reference.crest_radius_mm);
+        // A short average reaches too few stations to be even on both sides.
+        if (1e-3..6.0 * Self::PITCH_DEG).contains(&arc) {
+            return self.design.section_at(theta_deg, self.steps, None, Some(&self.reference));
+        }
+        let at = theta_deg.rem_euclid(360.0) / Self::PITCH_DEG;
+        let here = self.cuts[at.round() as usize % Self::STATIONS].as_ref().filter(|_| (at - at.round()).abs() < 1e-9);
+        let mid = here.cloned().unwrap_or_else(|| self.design.section_cut(theta_deg, self.steps, None, Some(&self.reference), self.reference.crest_radius_mm));
+        if arc < 1e-3 {
+            return mid;
+        }
+        let stride = ((arc / Self::PITCH_DEG / 12.0) as i64).max(1);
+        let side = (arc / Self::PITCH_DEG) as i64 / stride + 1;
+        let near: Vec<(f64, &ProfileLoop)> = (-side..=side)
+            .filter_map(|k| {
+                let station = at.round() as i64 + k * stride;
+                let off = (station as f64 - at).abs() * Self::PITCH_DEG;
+                let cut = self.cuts[station.rem_euclid(Self::STATIONS as i64) as usize].as_ref()?;
+                (off < arc).then(|| (profile::fair_weight(off / arc), cut))
+            })
+            .collect();
+        ProfileLoop::averaged(&near, &mid)
+    }
+}
+
 /// Cached section metrics and conservative relief gates in the reference chart.
 #[derive(Clone)]
 struct StationTables {
     stretch: std::sync::Arc<Vec<f32>>,
     crest: std::sync::Arc<Vec<f32>>,
+    middle: std::sync::Arc<Vec<f32>>,
     gates: Option<std::sync::Arc<field::StationGates>>,
 }
 

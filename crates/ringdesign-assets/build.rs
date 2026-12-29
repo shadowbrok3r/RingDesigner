@@ -70,7 +70,12 @@ fn main() {
     let mut index: Vec<(&str, String)> = Vec::new();
     let mut origins: Vec<(&str, String, PathBuf)> = Vec::new();
 
-    for family in FAMILIES {
+    // A comma-separated list of families to embed; unset embeds them all.
+    println!("cargo:rerun-if-env-changed=RINGDESIGN_ASSETS_ONLY");
+    let only = std::env::var("RINGDESIGN_ASSETS_ONLY").ok();
+    let wanted = |ident: &str| only.as_deref().is_none_or(|o| o.split(',').any(|w| w.trim() == ident));
+
+    for family in FAMILIES.iter().filter(|f| wanted(f.ident)) {
         let dir = root.join(family.dir);
         println!("cargo:rerun-if-changed={}", dir.display());
         let mut files = Vec::new();
@@ -92,7 +97,7 @@ fn main() {
         }
     }
 
-    for (ident, name, rel) in LOOSE {
+    for (ident, name, rel) in LOOSE.iter().filter(|l| wanted(l.0)) {
         let path = root.join(rel);
         println!("cargo:rerun-if-changed={}", path.display());
         let file = path.file_name().unwrap().to_str().unwrap().to_string();

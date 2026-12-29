@@ -53,6 +53,11 @@ impl TextFont {
         }
     }
 
+    /// Whether the face draws a character, or it is a space.
+    pub fn draws(self, c: char) -> bool {
+        c.is_whitespace() || self.font().lookup_glyph_index(c) != 0
+    }
+
     fn font(self) -> &'static fontdue::Font {
         static FONTS: [OnceLock<fontdue::Font>; 3] = [OnceLock::new(), OnceLock::new(), OnceLock::new()];
         let cell = match self {

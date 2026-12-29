@@ -1,0 +1,25 @@
+[package]
+name = "ringdesign-desk"
+description = "Serves the ring designer page and keeps the quote requests it sends."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "quote-desk"
+path = "src/main.rs"
+
+[dependencies]
+ringdesign-order = { workspace = true, features = ["parallel"] }
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+flate2.workspace = true
+tokio = { workspace = true, features = ["signal"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+getrandom = "0.3"
+rustix = { version = "1.1", features = ["fs"] }
+
+[dev-dependencies]
+ringdesign-core.workspace = true
