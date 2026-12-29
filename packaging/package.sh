@@ -208,11 +208,18 @@ build_linux_portable() {
       && mkdir -p /target/occt-embed && strip -o /target/occt-embed/occt-worker /target/release/occt-worker \
       && RINGDESIGNER_OCCT_WORKER=/target/occt-embed/occt-worker $build"
   fi
+  # Reuse locked dependencies when a pinned repository is no longer public.
+  # Read-only mounts leave the host cache intact and need no Git credentials.
+  local cache=(-v ringdesigner-build-cargo:/root/.cargo/registry)
+  if [ "${RINGDESIGNER_OFFLINE:-0}" = 1 ]; then
+    local home="${CARGO_HOME:-$HOME/.cargo}"
+    cache=(-v "$home/git":/root/.cargo/git:ro -v "$home/registry":/root/.cargo/registry:ro -e CARGO_NET_OFFLINE=true)
+  fi
   "$engine" run --rm \
     -e COMFY_GATE_URL -e COMFY_GATE_KEY -e RINGDESIGNER_COMMIT \
     -v "$root":/src:ro \
     -v ringdesigner-build-target:/target \
-    -v ringdesigner-build-cargo:/root/.cargo/registry \
+    "${cache[@]}" \
     -e CARGO_TARGET_DIR=/target \
     -e RUSTFLAGS=-Awarnings \
     -e CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=cc \
