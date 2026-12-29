@@ -10,7 +10,7 @@ use ringdesign_core::{library, render};
 /// How an order is built: the full pass, or a small one for tests.
 pub struct OrderParams {
     pub build: BuildParams,
-    /// Refinement for a ring with letters on its face, whose strokes cross a grid at a slant.
+    /// Refinement for face artwork, whose strokes cross a grid at a slant.
     pub letters: Option<RefineParams>,
     pub hero_px: usize,
     pub gif_frames: usize,
@@ -53,13 +53,19 @@ fn ordered(cfg: &Config, reference: Option<&str>, wall_mm: f64) -> String {
 /// A ring that is not one closed solid, or will not cast, is refused.
 /// `reference` names the request on the sheet.
 pub fn order_files(cfg: &Config, p: &OrderParams, reference: Option<&str>) -> anyhow::Result<Vec<(&'static str, Vec<u8>)>> {
+    cfg.validate_artwork()?;
     let mut lib = AlphaLibrary::builtin();
     let mut d = compose(cfg);
     if p.wax {
         CastProcess::LostWax.apply(&mut d.draft);
     }
-    d.bake_texts(&mut lib);
-    let out = ringdesign_core::mesh::try_build(&d, &lib, BuildParams { refine: p.letters.filter(|_| cfg.has_letters()).or(p.build.refine), ..p.build })?;
+    d.unpack_embedded(&mut lib);
+    anyhow::ensure!(
+        cfg.artwork.is_none() || lib.get(crate::artwork::ALPHA_NAME).is_some(),
+        "the approved face artwork could not be loaded"
+    );
+    d.bake_all(&mut lib);
+    let out = ringdesign_core::mesh::try_build(&d, &lib, BuildParams { refine: p.letters.filter(|_| cfg.has_face_artwork()).or(p.build.refine), ..p.build })?;
     if !out.report.validation.watertight {
         anyhow::bail!("the ring's mesh is not closed, so there is nothing to send to the bench");
     }
@@ -84,13 +90,18 @@ pub fn order_files(cfg: &Config, p: &OrderParams, reference: Option<&str>) -> an
     let sheet = if p.wax { sheet.replace("the sand's", "the wax's") } else { sheet };
     let finished = render::finished_from(&d, &lib, out);
     let tint = cfg.metal_tint();
+    let roughness = cfg.finish.roughness();
+    let mut parts = finished.parts(tint);
+    for metal in parts.iter_mut().filter(|p| !p.gem) {
+        metal.roughness = f64::from(roughness);
+    }
     Ok(vec![
         ("design.ring.json", library::design_json(&d)?.into_bytes()),
         ("choices.json", serde_json::to_string_pretty(cfg)?.into_bytes()),
         ("casting_sheet.html", sheet.into_bytes()),
         ("ring.stl", ringdesign_core::stl::to_stl_binary(&finished.metal, &d.name)),
-        ("ring.glb", ringdesign_core::gltf::to_glb(&finished.metal, &d.name, tint)),
-        ("hero.png", render::png_parts_bytes(&finished.parts(tint), 0.55, 1.12, p.hero_px)?),
-        ("turntable.gif", render::turntable_gif_bytes(&finished.metal, p.gif_frames, p.gif_px, tint)?),
+        ("ring.glb", ringdesign_core::gltf::to_glb_with_roughness(&finished.metal, &d.name, tint, roughness)),
+        ("hero.png", render::png_parts_bytes(&parts, 0.55, 1.12, p.hero_px)?),
+        ("turntable.gif", render::turntable_parts_gif_bytes(&parts, p.gif_frames, p.gif_px)?),
     ])
 }

@@ -21,18 +21,17 @@ vec3 studio(vec3 ray, float blur) {
   room += card(ray, vec3(-0.2, 0.55, -0.9), vec2(1.1, 0.22), blur, vec3(2.0, 2.1, 2.3));
   room += card(ray, vec3(0.15, -0.85, 0.5), vec2(1.2, 0.16), blur, vec3(0.75, 0.66, 0.52));
   room += vec3(1.25, 1.22, 1.15) * smoothstep(0.35, 1.0, dot(ray, vec3(-0.196, 0.784, -0.588)));
+  // Broad reflected softbox on the underside, with the edges left dark
+  // so a low dome still reads differently from a flat band.
+  room += card(ray, vec3(0.77, -0.62, -0.3), vec2(0.38, 0.64), blur + 0.2, vec3(1.7, 1.55, 1.4));
+  room += vec3(0.14, 0.16, 0.16) * pow(max(-ray.z, 0.0), 2.0);
+  room += card(ray, vec3(-0.86, 0.36, -0.7), vec2(0.13, 1.05), blur + 0.08, vec3(0.46, 1.12, 1.25));
   return room;
 }
 vec3 display(vec3 c) {
   c = max(c, 0.0);
   c = c * (1.0 + c / 9.0) / (1.0 + c);
   return mix(12.92 * c, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
-}
-uniform float u_fill;
-uniform float u_hot;
-vec3 heat(float under) {
-  float h = u_hot * exp(-max(under, 0.0) * 0.55);
-  return vec3(5.5, 1.35, 0.16) * h + vec3(5.0, 3.6, 1.4) * h * h * h;
 }
 `;
 
@@ -48,14 +47,12 @@ centroid out vec3 v_pos;
 centroid out vec3 v_nrm;
 centroid out float v_extra;
 flat out int v_stone;
-centroid out float v_high;
 void main() {
   vec3 seen = u_rot * (a_pos - u_mid);
   v_pos = a_pos;
   v_nrm = a_nrm;
   v_extra = a_extra;
   v_stone = int(a_extra + 0.5);
-  v_high = seen.y;
   gl_Position = u_proj * vec4(seen - vec3(0.0, 0.0, u_back), 1.0);
 }`;
 
@@ -65,21 +62,18 @@ precision highp int;
 centroid in vec3 v_pos;
 centroid in vec3 v_nrm;
 centroid in float v_extra;
-centroid in float v_high;
 out vec4 o_color;
 uniform mat3 u_rot;
 uniform vec3 u_eye;
 uniform vec3 u_tint;
-uniform vec3 u_was;
 uniform vec2 u_bore;
+uniform float u_roughness;
 ${STUDIO}
 void main() {
-  float under = u_fill - v_high;
-  if (under < 0.0 && u_was.x < 0.0) discard;
-  vec3 f0 = under < 0.0 ? u_was : u_tint;
+  vec3 f0 = u_tint;
   vec3 n = normalize(v_nrm);
   vec3 look = normalize(v_pos - u_eye);
-  float soft = 0.09 + min(length(fwidth(n)) * 0.55, 0.45);
+  float soft = 0.09 + u_roughness * u_roughness * 1.8 + min(length(fwidth(n)) * 0.55, 0.45);
   float away = dot(n, look);
   if (away > -0.04) n = normalize(n - (away + 0.04) * look);
   float nv = clamp(-dot(n, look), 0.0, 1.0);
@@ -104,8 +98,10 @@ void main() {
     ray = reflect(ray, vec3(-normalize(hit.xy), 0.0));
     at = hit;
   }
-  light *= mix(1.0, 0.10, smoothstep(0.08, 0.75, v_extra));
-  if (under >= 0.0) light += heat(under);
+  // A broader lobe lets more of the surrounding studio contribute.
+  float sky = 0.26 + 0.33 * max(0.0, dot(u_rot * n, normalize(vec3(-0.4, 0.85, 0.65))));
+  light = mix(light, sky * f0, smoothstep(0.12, 0.85, u_roughness) * 0.84);
+  light *= mix(1.0, 0.055, smoothstep(0.04, 0.56, v_extra));
   o_color = vec4(display(light), 1.0);
 }`;
 
@@ -115,7 +111,6 @@ precision highp int;
 centroid in vec3 v_pos;
 centroid in vec3 v_nrm;
 flat in int v_stone;
-centroid in float v_high;
 out vec4 o_color;
 uniform mat3 u_rot;
 uniform vec3 u_eye;
@@ -136,8 +131,6 @@ float fresnel(float c, float eta) {
   return 0.5 * a * a * (1.0 + b * b);
 }
 void main() {
-  float under = u_fill - v_high;
-  if (under < 0.0) discard;
   vec3 n = normalize(v_nrm);
   vec3 look = normalize(v_pos - u_eye);
   float c = clamp(-dot(n, look), 0.0, 1.0);
@@ -172,7 +165,7 @@ void main() {
         vec3 leave = refract(ray, -wall, u_ior * (1.0 + 0.012 * float(ch - 1)));
         if (dot(leave, leave) < 0.5) leave = reflect(ray, -wall);
         vec3 sky = studio(u_rot * leave, 0.08);
-        float seat = smoothstep(0.15, -0.45, dot(leave, up));
+        float seat = 1.0 - smoothstep(-0.45, 0.15, dot(leave, up));
         seen[ch] = mix(sky[ch], u_metal[ch] * 0.10 + 0.25 * sky[ch], seat);
       }
       light += 1.35 * left * (1.0 - back) * exp(-soak * gone) * seen;
@@ -181,7 +174,10 @@ void main() {
     if (left < 0.015) break;
     ray = reflect(ray, wall);
   }
+  // Diffuse return from the seat tints facets that remain internally
+  // reflected after the ray budget. Keep the white specular highlights.
   light += left * exp(-soak * gone) * 0.22;
+  light += u_tint * (0.14 + 0.24 * f) * (1.0 - max(u_tint.b, u_tint.r) * 0.65);
   o_color = vec4(display(light), 1.0);
 }`;
 
@@ -207,7 +203,7 @@ function program(gl, vertex, fragment) {
 }
 
 export const METALS = {
-  silver: [0.95, 0.93, 0.89],
+  silver: [0.94, 0.95, 0.96],
   bronze: [0.80, 0.46, 0.25],
   gold: [1.0, 0.74, 0.30],
 };
@@ -216,7 +212,7 @@ export const METALS = {
 export class Painter {
   constructor(canvas) {
     this.canvas = canvas;
-    const gl = canvas.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance" });
+    const gl = canvas.getContext("webgl2", { antialias: true, alpha: true, powerPreference: "high-performance" });
     if (!gl) throw new Error("no WebGL2");
     this.gl = gl;
     this.setup();
@@ -227,7 +223,7 @@ export class Painter {
     this.metal = program(gl, VERTEX, METAL);
     this.gem = program(gl, VERTEX, GEM);
     gl.enable(gl.DEPTH_TEST);
-    gl.clearColor(0, 0, 0, 1);
+    gl.clearColor(0, 0, 0, 0);
   }
 
   /** Copies a built ring onto the card. */
@@ -287,7 +283,7 @@ export class Painter {
     for (const t of [ring?.facets, ring?.middles]) if (t) gl.deleteTexture(t);
   }
 
-  draw(ring, { yaw, pitch, tint, was, stone, clear, fill = 1e4, hot = 0, mid, radius, zoom = 1, shift = [0, 0] }) {
+  draw(ring, { yaw, pitch, tint, stone, clear, mid, radius, zoom = 1, shift = [0, 0], ortho = 0 }) {
     const { gl, canvas } = this;
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -300,7 +296,11 @@ export class Painter {
     const rot = [cy, sp * sy, -cp * sy, 0, cp, sp, sy, -sp * cy, cp * cy];
     const near = Math.max(back - radius * 2, 0.5);
     const far = back + radius * 2;
-    const proj = [
+    // In the dimension drawing, ortho is the half-height in millimeters.
+    const proj = ortho ? [
+      1 / (ortho * aspect), 0, 0, 0, 0, 1 / ortho, 0, 0,
+      0, 0, -1 / (2 * radius), 0, 0, 0, -back / (2 * radius), 1,
+    ] : [
       1 / (lens * aspect), 0, 0, 0, 0, 1 / lens, 0, 0,
       -shift[0], -shift[1], (near + far) / (near - far), -1, 0, 0, (2 * near * far) / (near - far), 0,
     ];
@@ -312,12 +312,10 @@ export class Painter {
       gl.uniform3fv(at.u_mid, mid);
       gl.uniform1f(at.u_back, back);
       gl.uniform3fv(at.u_eye, eye);
-      gl.uniform1f(at.u_fill, fill);
-      gl.uniform1f(at.u_hot, hot);
     };
     common(this.metal);
+    gl.uniform1f(this.metal.at.u_roughness, { Polished: 0.14, Satin: 0.38, Matte: 0.66 }[ring.info.config.finish] ?? 0.14);
     gl.uniform3fv(this.metal.at.u_tint, tint);
-    gl.uniform3fv(this.metal.at.u_was, was ?? [-1, -1, -1]);
     gl.uniform2f(this.metal.at.u_bore, ring.info.bore_mm, ring.info.half_width_mm);
     gl.bindVertexArray(ring.metal.vao);
     gl.drawElements(gl.TRIANGLES, ring.count, gl.UNSIGNED_INT, 0);
@@ -335,8 +333,6 @@ export class Painter {
       gl.bindTexture(gl.TEXTURE_2D, ring.middles);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, ring.facets);
-      // Waits for the pour to finish when the metal alone is changing.
-      if (was) gl.uniform1f(at.u_fill, 1e4);
       gl.bindVertexArray(ring.stone.vao);
       gl.drawArrays(gl.TRIANGLES, 0, ring.gems);
     }
@@ -347,21 +343,20 @@ export class Painter {
 const ease = (t) => 1 - Math.pow(1 - t, 3);
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 
+export const ANGLE = [-0.61, 0.83];
+
 /** The big interactive ring. */
 export class Stage {
   constructor(canvas) {
     this.canvas = canvas;
     this.painter = new Painter(canvas);
-    this.yaw = -0.62;
-    this.pitch = 0.5;
+    [this.yaw, this.pitch] = ANGLE;
+    this.zoom = 1;
     this.spin = [0, 0];
     this.view = null;
     this.metalName = "silver";
-    this.was = null;
     this.stone = [0.9, 0.94, 0.98];
     this.clear = true;
-    this.pour = null;
-    this.frame = null;
     this.asked = false;
     this.watch();
   }
@@ -375,14 +370,29 @@ export class Stage {
       this.ring = null;
       this.onrestore?.();
     });
-    let last = null;
+    let last = null, drag = null;
     canvas.addEventListener("pointerdown", (e) => {
+      if (this.placing && this.ring?.info.config.artwork) {
+        if (drag || e.button !== 0) return;
+        const { artwork_diameter_mm: diameter, config: { artwork } } = this.ring.info;
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, artwork,
+          units: 400 * this.artOrtho() / (canvas.clientHeight * diameter) };
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
       last = [e.clientX, e.clientY, e.timeStamp];
       this.spin = [0, 0];
       this.glide = null;
       canvas.setPointerCapture(e.pointerId);
     });
     canvas.addEventListener("pointermove", (e) => {
+      if (drag && drag.id === e.pointerId) {
+        if (this.placing) this.onplace({
+          x: drag.artwork.x + Math.round((e.clientX - drag.x) * drag.units),
+          y: drag.artwork.y + Math.round((e.clientY - drag.y) * drag.units),
+        });
+        return;
+      }
       if (!last || !canvas.hasPointerCapture(e.pointerId)) return;
       const dt = Math.max(e.timeStamp - last[2], 1);
       const turn = [(e.clientX - last[0]) * 0.0085, (e.clientY - last[1]) * 0.0085];
@@ -391,6 +401,10 @@ export class Stage {
       this.spin = [turn[0] / dt, turn[1] / dt];
     });
     const drop = (e) => {
+      if (drag && drag.id === e.pointerId) {
+        drag = null;
+        this.onplace(null);
+      }
       if (last && e.timeStamp - last[2] > 80) this.spin = [0, 0];
       last = null;
       if (still.matches) this.spin = [0, 0];
@@ -398,18 +412,43 @@ export class Stage {
     };
     canvas.addEventListener("pointerup", drop);
     canvas.addEventListener("pointercancel", drop);
+    canvas.addEventListener("lostpointercapture", e => { if (drag) drop(e); });
     canvas.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey) return;
+      if (["+", "=", "-"].includes(e.key)) {
+        e.preventDefault();
+        this.magnify(e.key === "-" ? -1 : 1);
+        return;
+      }
       const step = { ArrowLeft: [-0.14, 0], ArrowRight: [0.14, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[e.key];
       if (!step) return;
       e.preventDefault();
+      if (this.placing && this.ring?.info.config.artwork) {
+        this.onplace({ dx: Math.sign(step[0]), dy: Math.sign(step[1]) });
+        this.onplace(null);
+        return;
+      }
       this.glide = null;
       this.turn(...step);
     });
   }
 
+  // Use a true top projection while moving a mark, so a screen displacement
+  // maps directly to millimeters on the table, independent of perspective.
+  artOrtho() {
+    return this.ring.info.face_span_mm * 0.61 * Math.max(1, this.canvas.height / this.canvas.width) / this.zoom;
+  }
+
+  magnify(steps) {
+    this.zoom = steps ? Math.max(0.65, Math.min(2.25, this.zoom * 1.22 ** steps)) : 1;
+    this.onzoom?.(this.zoom);
+    this.ask();
+  }
+
   turn(dx, dy) {
+    this.onturn?.();
     this.yaw += dx;
-    this.pitch = Math.min(1.5, Math.max(-1.1, this.pitch + dy));
+    this.pitch = Math.min(Math.PI / 2, Math.max(-Math.PI / 2, this.pitch + dy));
     this.ask();
   }
 
@@ -430,16 +469,13 @@ export class Stage {
     this.aim = { mid: [x, y, z], radius: r };
     if (first) {
       this.view = { mid: [...this.aim.mid], radius: r };
-      this.begin(null);
     }
     this.ask();
   }
 
   setMetal(name) {
     if (name === this.metalName) return;
-    const was = METALS[this.metalName];
     this.metalName = name;
-    if (this.ring) this.begin(was);
     this.ask();
   }
 
@@ -447,10 +483,6 @@ export class Stage {
     this.stone = tint;
     this.clear = clear;
     this.ask();
-  }
-
-  begin(was) {
-    this.pour = still.matches ? null : { was, start: null, ms: was ? 1300 : 2100 };
   }
 
   fit() {
@@ -480,7 +512,7 @@ export class Stage {
     let more = false;
     if (Math.hypot(...this.spin) > 2e-5) {
       this.yaw += this.spin[0] * dt;
-      this.pitch = Math.min(1.5, Math.max(-1.1, this.pitch + this.spin[1] * dt));
+      this.pitch = Math.min(Math.PI / 2, Math.max(-Math.PI / 2, this.pitch + this.spin[1] * dt));
       const slow = Math.exp(-dt / 320);
       this.spin = this.spin.map((v) => v * slow);
       more = true;
@@ -501,12 +533,6 @@ export class Stage {
       this.view.mid = this.view.mid.map((v, i) => v + (this.aim.mid[i] - v) * k);
       if (far > 0.01) more = true;
     }
-    if (this.pour) {
-      this.pour.start ??= now;
-      this.pour.t = (now - this.pour.start) / this.pour.ms;
-      if (this.pour.t >= 1.35) this.pour = null;
-      else more = true;
-    }
     this.paint();
     return more;
   }
@@ -514,15 +540,11 @@ export class Stage {
   paint() {
     if (!this.view) return this.painter.draw(null, {});
     const { radius } = this.view;
-    const pour = this.pour && { t: this.pour.t ?? 0, was: this.pour.was };
-    const rise = pour ? Math.min(pour.t, 1) : 1;
-    // Slow at the shank, slow again at the head.
-    const level = rise * rise * (3 - 2 * rise);
+    const placing = this.placing && this.ring?.info.config.artwork;
     this.painter.draw(this.ring, {
-      yaw: this.yaw, pitch: this.pitch, tint: METALS[this.metalName], was: pour && rise < 1 ? pour.was : null,
-      stone: this.stone, clear: this.clear, mid: this.view.mid, radius,
-      fill: pour && rise < 1 ? -radius * 1.05 + radius * 2.1 * level : 1e4,
-      hot: pour && rise < 1 ? 1 : 0,
+      yaw: placing ? 0 : this.yaw, pitch: placing ? Math.PI / 2 : this.pitch, tint: METALS[this.metalName],
+      ortho: placing ? this.artOrtho() : 0,
+      stone: this.stone, clear: this.clear, mid: this.view.mid, radius, zoom: this.zoom,
     });
   }
 }

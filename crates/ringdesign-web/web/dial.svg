@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" fill="none" stroke="#81d5db">
+  <defs>
+    <g id="point"><path d="M300 5v18m-9-9h18"/><path d="m300 5 2 7 7 2-7 2-2 7-2-7-7-2 7-2Z" fill="#81d5db"/></g>
+    <g id="axis"><path d="M300 12V26M300 45v7"/><circle cx="300" cy="35" r="3"/></g>
+    <g id="quarter"><use href="#point"/><use href="#axis" transform="rotate(30 300 300)"/><use href="#axis" transform="rotate(60 300 300)"/></g>
+  </defs>
+  <g opacity=".42"><circle cx="300" cy="300" r="286"/><circle cx="300" cy="300" r="265"/>
+    <circle cx="300" cy="300" r="274" stroke-width="7" stroke-dasharray=".8 11.1555"/>
+  </g>
+  <use href="#quarter"/><use href="#quarter" transform="rotate(90 300 300)"/><use href="#quarter" transform="rotate(180 300 300)"/><use href="#quarter" transform="rotate(270 300 300)"/>
+</svg>

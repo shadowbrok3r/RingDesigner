@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en" data-shop="kings">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Artwork workshop | Kings of Alchemy</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#080a0b">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="workshop.css">
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="seal" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16"/><path d="M20 2 36 30H4ZM6 13h28L20 38ZM20 6v28M2 20h36"/><circle cx="20" cy="20" r="6"/></symbol>
+  <symbol id="nib" viewBox="0 0 24 24"><path d="m2 22 4-13 8-3 4 4-3 8L2 22Zm0 0 7-7m4-10 2-2 6 6-2 2"/><circle cx="10.5" cy="13.5" r="2"/></symbol>
+  <symbol id="eraser" viewBox="0 0 24 24"><path d="m9 20-6-6L14 3l7 7-10 10zm1 0h11M7 10l7 7"/></symbol>
+  <symbol id="widen" viewBox="0 0 24 24"><path d="M10 4v16m4-16v16M7 12H1l4-4m-4 4 4 4m12-4h6l-4-4m4 4-4 4"/></symbol>
+  <symbol id="pan" viewBox="0 0 24 24"><path d="M2 12h20M12 2v20M6 8l-4 4 4 4m12-8 4 4-4 4M8 6l4-4 4 4M8 18l4 4 4-4"/></symbol>
+  <symbol id="return" viewBox="0 0 24 24"><path d="M8 4 3 9l5 5M3 9h11a6 6 0 0 1 0 12h-4"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+  <symbol id="minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+  <symbol id="grid" viewBox="0 0 24 24"><path d="M3 4h3v3H3zm7 1.5h11M3 11h3v3H3zm7 1.5h11M3 18h3v3H3zm7 1.5h11"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="m9 15 6-6m-5-2 3-3a5 5 0 0 1 7 7l-3 3m-3 3-3 3a5 5 0 0 1-7-7l3-3"/></symbol>
+</svg>
+<header class="mast">
+  <a href="workshop.html" class="wordmark"><svg aria-hidden="true"><use href="#seal"/></svg>Kings of Alchemy</a>
+  <span class="mast-title">Artwork workshop</span>
+  <a class="all" href="workshop.html"><svg aria-hidden="true"><use href="#grid"/></svg>All quotes</a>
+</header>
+<main>
+  <div id="workshop-notice" role="alert" hidden>
+    <span id="alert-text"></span>
+    <button id="refresh" hidden>Reload quote</button>
+    <button id="recover" hidden>Keep edits on latest version</button>
+  </div>
+  <p id="loading" role="status">Opening the workshop…</p>
+  <noscript>Enable JavaScript to open the artwork workshop.</noscript>
+  <section id="inbox" hidden>
+    <div class="inbox-head">
+      <h1>Artwork requests</h1>
+      <label>Find a quote<input type="search" id="filter" autocomplete="off" placeholder="Reference or ring style"></label>
+    </div>
+    <nav id="quotes" aria-label="Artwork requests"></nav>
+    <p id="no-results" hidden></p>
+  </section>
+  <article id="work" hidden>
+    <div class="titlebar">
+      <div><h1 id="label"></h1><p id="spec"></p></div>
+      <div class="actions">
+        <span id="save-state" role="status"></span>
+        <button id="save" class="outlined">Save draft</button>
+        <a href="#sharing" class="solid">Review &amp; share</a>
+      </div>
+    </div>
+    <div class="workspace">
+      <section class="drawing" id="mask-editor" aria-label="Artwork editor">
+        <div class="toolrow">
+          <div class="joined" role="group" aria-label="Drawing tool">
+            <button data-tool="pen" aria-pressed="true" title="Draw ink (B)"><svg><use href="#nib"/></svg>Pen</button>
+            <button data-tool="erase" aria-pressed="false" title="Erase ink (E)"><svg><use href="#eraser"/></svg>Erase</button>
+            <button data-tool="widen" aria-pressed="false" title="Widen only the lines you brush over (W)"><svg><use href="#widen"/></svg>Widen</button>
+            <button data-tool="pan" aria-pressed="false" title="Move the view (H)"><svg><use href="#pan"/></svg>Pan</button>
+          </div>
+          <div class="pair">
+            <button id="undo" aria-label="Undo" title="Undo" disabled><svg><use href="#return"/></svg></button>
+            <button id="redo" aria-label="Redo" title="Redo" disabled><svg><use href="#return"/></svg></button>
+          </div>
+          <label for="brush" class="brush">Brush<input id="brush" type="range" min="1" max="46" value="8"><output id="brush-size" for="brush"></output></label>
+        </div>
+        <p id="widen-hint" class="hint" hidden></p>
+        <div class="plate">
+          <canvas id="mask" tabindex="0" aria-label="Engraving mask. Draw with a pointer or use the arrow keys to move and Enter to apply the brush."></canvas>
+          <div class="joined magnify">
+            <button id="smaller" aria-label="Zoom mask out"><svg><use href="#minus"/></svg></button>
+            <button id="fit" title="Fit mask" aria-label="Fit mask to view">100%</button>
+            <button id="larger" aria-label="Zoom mask in"><svg><use href="#plus"/></svg></button>
+          </div>
+          <div class="measure" id="scale-note"></div>
+        </div>
+        <div class="compare">
+          <div class="joined" role="group" aria-label="Compare with the original upload">
+            <button data-mode="edit" aria-pressed="true">Working</button>
+            <button data-mode="original" aria-pressed="false">Original</button>
+            <button data-mode="diff" aria-pressed="false">Changes</button>
+          </div>
+          <p id="legend">Dark ink cuts into the metal.</p>
+        </div>
+        <p id="mask-error" role="alert" hidden></p>
+        <fieldset id="retouch">
+          <legend class="sr">Adjust the mark</legend>
+          <div class="operation">
+            <label>Stroke edge
+              <select id="step" aria-label="Stroke edge adjustment"></select>
+            </label>
+            <button id="thinner">Thin all</button><button id="thicker">Thicken all</button>
+          </div>
+          <div class="operation">
+            <label>Up to
+              <select id="area" aria-label="Largest area to clean"></select>
+            </label>
+            <button id="despeckle" title="Remove isolated ink up to the selected area">Remove specks</button>
+            <button id="fill" title="Fill enclosed gaps up to the selected area">Fill small gaps</button>
+          </div>
+        </fieldset>
+        <div class="reset">
+          <button id="restore">Restore original</button>
+          <button id="accepted">Use approved artwork</button>
+          <a class="jump" href="#ring-view">View ring</a>
+          <output id="edit-result" role="status"></output>
+        </div>
+      </section>
+      <section class="preview" id="ring-view" aria-label="Ring preview">
+        <div class="render">
+          <canvas id="metal" tabindex="0" role="img" aria-label="3D ring. Drag or use the arrow keys to rotate. Use plus and minus to zoom."></canvas>
+          <p id="render-state" role="status">Preparing 3D…</p>
+          <div class="angles joined" role="group" aria-label="Ring angle">
+            <button id="angle" aria-pressed="true">Angle</button><button id="top" aria-pressed="false">Top</button>
+          </div>
+          <div class="zoom-ring joined">
+            <button id="out" aria-label="Zoom ring out"><svg><use href="#minus"/></svg></button>
+            <button id="in" aria-label="Zoom ring in"><svg><use href="#plus"/></svg></button>
+          </div>
+        </div>
+        <div class="specs">
+          <p id="fine" role="status">Checking the detail in metal…</p>
+          <button id="retry" hidden>Try preview again</button>
+          <h2>Fixed placement</h2>
+          <dl id="placement"></dl>
+          <p class="hint">Only the ink changes. The customer’s ring and artwork position stay fixed.</p>
+          <a class="jump" href="#mask-editor">Back to artwork</a>
+        </div>
+      </section>
+    </div>
+    <div class="handoff">
+      <section id="sharing" tabindex="-1">
+        <div class="review-title"><h2>Customer review</h2><button id="check">Check status</button></div>
+        <p id="current"></p>
+        <p id="feedback" hidden></p>
+        <div id="private" hidden>
+          <label for="url">Private review link</label>
+          <div class="link-line">
+            <input id="url" type="text" readonly autocomplete="off">
+            <button id="copy-link" class="outlined">Copy link</button>
+            <button id="share-link" class="outlined" hidden>Share</button>
+          </div>
+          <p>Copy it before leaving. Anyone who can open this link can respond. Send it only to the intended customer.</p>
+        </div>
+        <div class="actions link-actions">
+          <button id="renew" class="outlined">Renew link</button>
+          <button id="revoke">Revoke link</button>
+        </div>
+        <label for="message">What changed for the customer? <span id="count">0 / 600</span></label>
+        <textarea id="message" maxlength="600" rows="3" placeholder="Describe the changes to the engraving." autocomplete="off"></textarea>
+        <div class="actions">
+          <button id="publish" class="solid" disabled><svg><use href="#link"/></svg>Create private link</button>
+          <button id="discard">Discard draft</button>
+        </div>
+        <p class="hint" id="publish-hint"></p>
+        <p id="action-result" role="status"></p>
+      </section>
+      <section class="revision-log" aria-label="Quote files and revisions">
+        <h2>Approved design</h2>
+        <div class="files">
+          <p id="files-status"></p>
+          <a id="desktop" hidden download="design.ring.json">Desktop file</a>
+          <a id="sheet" hidden target="_blank" rel="noopener noreferrer">Casting sheet</a>
+        </div>
+        <h2 id="history-title">Revision history</h2>
+        <ol id="history"></ol>
+      </section>
+    </div>
+  </article>
+</main>
+<script type="module" src="workshop.js"></script>
+</body>
+</html>

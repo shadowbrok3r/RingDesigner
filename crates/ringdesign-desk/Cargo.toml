@@ -19,6 +19,7 @@ tokio = { workspace = true, features = ["signal"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
 getrandom = "0.3"
+sha2 = "0.10.9"
 rustix = { version = "1.1", features = ["fs"] }
 
 [dev-dependencies]

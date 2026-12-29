@@ -2,11 +2,14 @@
 //!
 //! [`Config`] is small, serializable data — a web frontend or an order file
 //! can carry it verbatim — and [`compose`] is pure, so the same choices
-//! always build the same design. Every option offered here is castable by
-//! construction: stones and patterns are gated to bases that carry a side
-//! face, and the test holds every combination to the field verdict.
+//! always build the same design. Each base gates the features it can carry.
+//! The field verdict covers the band. Check the separate seat and fine
+//! detail findings when quoting a piece.
 
+mod artwork;
+pub mod crests;
 mod files;
+pub use artwork::Artwork;
 pub use files::{order_files, OrderParams};
 
 use ringdesign_core::field::{
@@ -81,6 +84,17 @@ impl Base {
         }
     }
 
+    /// Shank modulation presets, from subtle through the original shape to pronounced.
+    pub fn strength(self) -> Option<(&'static str, [f64; 3])> {
+        Some(match self {
+            Base::Cathedral => ("Shoulder fullness", [0.35, 0.8, 1.0]),
+            Base::Wave => ("Wave depth", [0.35, 0.7, 1.0]),
+            Base::Twist => ("Twist strength", [0.4, 0.8, 1.0]),
+            Base::Split => ("Rail separation", [0.35, 0.65, 0.85]),
+            _ => return None,
+        })
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Base::Court => "Classic court",
@@ -146,7 +160,7 @@ pub enum Stone {
     None,
     /// One center stone on a gypsy mound with prong stock.
     Solitaire { cut: GemCut, mm: f64 },
-    /// A row of identical stones around the whole band.
+    /// A row of identical stones, with its arc chosen by `Config::row_coverage`.
     Eternity { mm: f64 },
 }
 
@@ -156,6 +170,52 @@ impl Stone {
             Stone::None => "No stone".into(),
             Stone::Solitaire { cut, mm } => format!("{} solitaire {mm:.1} mm", cut.label()),
             Stone::Eternity { mm } => format!("Eternity row {mm:.1} mm"),
+        }
+    }
+}
+
+/// How far the bead-set stones run around the band, centred on its top.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RowCoverage {
+    #[default]
+    Full,
+    Half,
+    ThreeQuarter,
+}
+
+impl RowCoverage {
+    /// Keep whole seats. Put a stone at the top for an odd count, a gap for
+    /// an even one, and centre the short fade in the gap after the last seat.
+    fn window(self, run: &mut SeatRunLayer) -> Window {
+        let stations = run.count.clamp(1, 200);
+        let count = match self {
+            Self::Full => return Window::default(), // Preserve the original station angles.
+            Self::Half => stations.div_ceil(2),
+            Self::ThreeQuarter => (3 * stations + 2) / 4,
+        };
+        run.centre_phase = Some(if count % 2 == 0 { 0.5 } else { 0.0 });
+        let arc = 360.0 * count as f64 / stations as f64;
+        Window { fade_deg: 1.0, ..Window::around(TOP_DEG, arc - 1.0) }
+    }
+}
+
+/// Old orders used a 0.05 mm bridge target. Preserve their exact station
+/// count on load. New rows use the seat report's recommended clearance.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RowSpacing {
+    #[default]
+    Legacy,
+    Standard,
+    Open,
+}
+
+impl RowSpacing {
+    fn bridge_mm(self, min_section: f64) -> f64 {
+        let standard = min_section * ringdesign_core::stones::TIGHT_MULTIPLE;
+        match self {
+            Self::Legacy => 0.05,
+            Self::Standard => standard,
+            Self::Open => 2.0 * standard,
         }
     }
 }
@@ -242,6 +302,54 @@ pub const PATTERNS: &[(&str, u32)] = &[
     ("Florentine", 7),
 ];
 
+/// Adjust the spacing between motifs while keeping the relief on the same side faces.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PatternSpacing {
+    #[default]
+    Classic,
+    Wide,
+    Close,
+}
+
+impl PatternSpacing {
+    fn repeats(self, classic: u32) -> u32 {
+        match self {
+            Self::Classic => classic,
+            Self::Wide => classic.saturating_sub(2).max(1),
+            Self::Close => classic + 2,
+        }
+    }
+}
+
+/// The bench finish affects the appearance of the metal, never the cut of the stones.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Finish {
+    #[default]
+    Polished,
+    Satin,
+    Matte,
+}
+
+impl Finish {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Polished => "Polished",
+            Self::Satin => "Satin",
+            Self::Matte => "Matte",
+        }
+    }
+
+    /// The studio calls its matte setting "Rough".
+    pub fn roughness(self) -> f32 {
+        let index = match self {
+            Self::Polished => 0,
+            Self::Satin => 1,
+            Self::Matte => 2,
+        };
+        ringdesign_core::render::POLISHES[index].1
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Config {
     pub base: Base,
@@ -249,9 +357,17 @@ pub struct Config {
     pub size: f64,
     /// Index into [`ringdesign_core::metal::METALS`].
     pub metal: usize,
+    #[serde(default)]
+    pub finish: Finish,
     pub stone: Stone,
+    #[serde(default)]
+    pub row_coverage: RowCoverage,
+    #[serde(default)]
+    pub row_spacing: RowSpacing,
     /// Index into [`PATTERNS`], on the side faces.
     pub pattern: Option<usize>,
+    #[serde(default)]
+    pub pattern_spacing: PatternSpacing,
     /// Milgrain beads along the crest.
     pub milgrain: bool,
     /// Raised inscription on the side face.
@@ -262,6 +378,9 @@ pub struct Config {
     /// Band width, or a signet head's width, mm. `None` is the base's usual.
     #[serde(default)]
     pub width_mm: Option<f64>,
+    /// One of the base's three modulation presets. Absent means the original shape.
+    #[serde(default)]
+    pub shank_strength: Option<f64>,
     #[serde(default)]
     pub stone_color: StoneColor,
     /// 24k gold plate over the cast metal.
@@ -273,6 +392,15 @@ pub struct Config {
     /// Letters cut into a signet's face.
     #[serde(default)]
     pub monogram: String,
+    /// A design from the Kamon catalogue, engraved instead of a monogram.
+    #[serde(default)]
+    pub crest: Option<String>,
+    /// Percent of the usable circular area on this signet face.
+    #[serde(default = "crests::default_scale")]
+    pub crest_scale: u8,
+    /// A private, bounded black-and-white engraving supplied by the customer.
+    #[serde(default)]
+    pub artwork: Option<Artwork>,
 }
 
 impl Default for Config {
@@ -281,17 +409,25 @@ impl Default for Config {
             base: Base::Court,
             size: 7.0,
             metal: 0,
+            finish: Finish::Polished,
             stone: Stone::None,
+            row_coverage: RowCoverage::Full,
+            row_spacing: RowSpacing::Standard,
             pattern: None,
+            pattern_spacing: PatternSpacing::Classic,
             milgrain: false,
             engraving: String::new(),
             script_font: false,
             customer: String::new(),
             width_mm: None,
+            shank_strength: None,
             stone_color: StoneColor::Clear,
             gold_plated: false,
             bezel: false,
             monogram: String::new(),
+            crest: None,
+            crest_scale: crests::default_scale(),
+            artwork: None,
         }
     }
 }
@@ -336,9 +472,37 @@ impl Config {
         self.width_mm.filter(|w| w.is_finite()).unwrap_or(usual).clamp(lo, hi)
     }
 
+    /// Use only the calibrated shapes, even for an order passed straight to compose.
+    fn shank_preset(&self) -> Option<(&'static str, f64, &'static str)> {
+        let (label, [subtle, original, pronounced]) = self.base.strength()?;
+        Some(match self.shank_strength {
+            Some(v) if v == subtle => (label, subtle, "Subtle"),
+            Some(v) if v == pronounced => (label, pronounced, "Pronounced"),
+            _ => (label, original, "Original"),
+        })
+    }
+
+    /// The deep split needs more stock. The original 2 mm wall drops below
+    /// 0.7 mm in the groove at the pronounced setting on a 5.5 mm band.
+    fn split_thickness_mm(&self) -> f64 {
+        match self.base.strength() {
+            Some((_, [_, _, deep])) if self.shank_strength == Some(deep) => 2.7,
+            _ => 2.0,
+        }
+    }
+
+    /// On the new split variants, end the pattern before the side-face
+    /// channels. Carrying it through the groove can lock a narrow shank.
+    /// Older orders have no strength field and use the original full pattern.
+    pub fn pattern_below_split(&self) -> bool {
+        self.base == Base::Split
+            && self.pattern.is_some()
+            && (self.shank_strength.is_some() || self.pattern_spacing != PatternSpacing::Classic)
+    }
+
     /// Whether a choice undercuts a two-part mould. Lost-wax casting takes it.
     pub fn needs_lost_wax(&self) -> bool {
-        !self.monogram.trim().is_empty() || self.stone != Stone::None
+        self.has_face_artwork() || self.stone != Stone::None
     }
 
     /// The widest solitaire this band carries, mm.
@@ -358,7 +522,16 @@ impl Config {
 
     /// Whether letters are cut into a signet's face.
     pub fn has_letters(&self) -> bool {
-        self.base.signet().is_some() && !self.monogram.trim().is_empty()
+        self.base.signet().is_some() && !self.monogram.trim().is_empty() && self.face_crest().is_none()
+    }
+
+    pub fn face_crest(&self) -> Option<&'static crests::Crest> {
+        self.base.signet()?;
+        self.crest.as_deref().and_then(crests::lookup)
+    }
+
+    pub fn has_face_artwork(&self) -> bool {
+        self.has_letters() || self.face_crest().is_some() || (self.artwork.is_some() && self.base.signet().is_some())
     }
 
     /// Everything that was chosen, as label and value, for the people making it.
@@ -367,16 +540,57 @@ impl Config {
             ("Shape", self.base.label().to_string()),
             ("US size", self.size.to_string()),
             ("Metal", self.metal_label()),
+            ("Finish", self.finish.label().into()),
             (if self.base.signet().is_some() { "Face width" } else { "Band width" }, format!("{:.1} mm", self.width())),
         ];
+        if let Some((label, _, preset)) = self.shank_preset() {
+            out.push((label, preset.into()));
+            if self.base == Base::Split {
+                out.push(("Band thickness", format!("{:.1} mm", self.split_thickness_mm())));
+            }
+        }
         if self.stone != Stone::None {
             out.push(("Stones", format!("{}, {}", self.stone.label(), self.stone_color.label().to_lowercase())));
             if matches!(self.stone, Stone::Solitaire { .. }) {
                 out.push(("Setting", if self.bezel { "Metal collar" } else { "Claws" }.into()));
+            } else {
+                let arc = match self.row_coverage {
+                    RowCoverage::Full => "Full eternity",
+                    RowCoverage::Half => "Half eternity",
+                    RowCoverage::ThreeQuarter => "Three-quarter eternity",
+                };
+                out.push(("Coverage", arc.into()));
+                let spacing = match self.row_spacing {
+                    RowSpacing::Legacy => "Original (review required)",
+                    RowSpacing::Standard => "Standard",
+                    RowSpacing::Open => "Open",
+                };
+                out.push(("Stone spacing", spacing.into()));
             }
         }
-        if let Some(p) = self.pattern.and_then(|p| PATTERNS.get(p)) {
-            out.push(("Pattern", p.0.to_string()));
+        if let Some(&(name, _)) = self.pattern.and_then(|p| PATTERNS.get(p)) {
+            out.push(("Pattern", name.into()));
+            let spacing = match self.pattern_spacing {
+                PatternSpacing::Classic => "Classic",
+                PatternSpacing::Wide => "Wide",
+                PatternSpacing::Close => "Close",
+            };
+            out.push(("Pattern spacing", spacing.into()));
+            if self.pattern_below_split() {
+                out.push(("Pattern placement", "Below the split rails".into()));
+            }
+        }
+        if let Some(crest) = self.face_crest() {
+            out.push(("Face crest", crest.label.into()));
+            out.push(("Crest scale", format!("{}%", self.crest_scale)));
+            out.push(("Crest source", format!("Kamon v{} · {}", crests::REVISION, crest.id)));
+        }
+        if let (Some(art), Some(proof)) = (&self.artwork, self.artwork_proof()) {
+            out.push(("Artwork proof", proof));
+            out.push(("Artwork scale", format!("{}% of face seat", art.scale)));
+            out.push(("Artwork position", format!("X {:+}%, Y {:+}% of radius (right, down)", art.x, art.y)));
+            out.push(("Artwork rotation", format!("{:+}° clockwise", art.rotation)));
+            out.push(("Artwork depth", format!("{:.2} mm", art.depth_mm())));
         }
         for (label, text) in [("Letters on the face", &self.monogram), ("Words on the edge", &self.engraving)] {
             if !text.trim().is_empty() {
@@ -412,25 +626,43 @@ impl Config {
     /// Drop choices the current base cannot carry, so switching bases never
     /// leaves an impossible combination behind.
     pub fn reconcile(&mut self) {
+        if self.validate_artwork().is_err() {
+            self.artwork = None;
+        }
+        self.shank_strength = self.shank_strength.filter(|v| self.base.strength().is_some_and(|(_, presets)| presets.contains(v)));
         if !self.base.takes_stones() {
             self.stone = Stone::None;
         } else {
             self.monogram.clear();
         }
+        if self.face_crest().is_some() {
+            self.monogram.clear();
+            self.crest_scale = self.crest_scale.clamp(crests::SCALE[0], crests::SCALE[2]);
+        } else {
+            self.crest = None;
+            self.crest_scale = crests::default_scale();
+        }
         if matches!(self.stone, Stone::Eternity { .. }) && !self.base.takes_row() {
             self.stone = Stone::None;
+        }
+        if !matches!(self.stone, Stone::Eternity { .. }) {
+            self.row_coverage = RowCoverage::Full;
+            self.row_spacing = RowSpacing::Standard;
         }
         if !self.base.has_sides() {
             self.pattern = None;
             self.engraving.clear();
         }
-        // A bead row would run straight through letters on the face.
-        if !self.base.crest_is_stationary() || !self.monogram.trim().is_empty() {
+        // A bead row would run straight through the artwork on the face.
+        if !self.base.crest_is_stationary() || self.has_face_artwork() {
             self.milgrain = false;
         }
         // Engraving over a pattern is illegible in metal: one per side.
         if !self.engraving.trim().is_empty() {
             self.pattern = None;
+        }
+        if self.pattern.is_none() {
+            self.pattern_spacing = PatternSpacing::Classic;
         }
     }
 }
@@ -470,6 +702,16 @@ fn fill_shoulders(d: &mut RingDesign) {
 
 /// Build the design the choices describe. Pure: same `Config`, same ring.
 pub fn compose(cfg: &Config) -> RingDesign {
+    compose_with(cfg, None)
+}
+
+/// Interactive equivalent of [`compose`]. Put uploaded artwork directly
+/// into the caller's library. Use [`compose`] for a portable design file.
+pub fn compose_preview(cfg: &Config, lib: &mut ringdesign_core::AlphaLibrary) -> RingDesign {
+    compose_with(cfg, Some(lib))
+}
+
+fn compose_with(cfg: &Config, preview: Option<&mut ringdesign_core::AlphaLibrary>) -> RingDesign {
     let mut d = RingDesign::default();
     d.size = RingSize::new(cfg.size.clamp(SIZE_RANGE.0, SIZE_RANGE.1));
     d.name = if cfg.customer.trim().is_empty() {
@@ -497,14 +739,12 @@ pub fn compose(cfg: &Config) -> RingDesign {
             d.profile.width_mm = cfg.width();
             d.profile.thickness_mm = 2.2;
             d.shank.kind = ShankKind::Cathedral;
-            d.shank.amount = 0.8;
         }
         Base::Wave => {
             d.profile.apply_style(ProfileStyle::DShape);
             d.profile.width_mm = cfg.width();
             d.profile.thickness_mm = 1.9;
             d.shank.kind = ShankKind::Wave;
-            d.shank.amount = 0.7;
             d.shank.waves = 1;
         }
         Base::Twist => {
@@ -512,16 +752,14 @@ pub fn compose(cfg: &Config) -> RingDesign {
             d.profile.width_mm = cfg.width();
             d.profile.thickness_mm = 2.0;
             d.shank.kind = ShankKind::Twist;
-            d.shank.amount = 0.8;
             d.shank.waves = 2;
         }
         Base::Split => {
             d.profile.apply_style(ProfileStyle::Flat);
             d.profile.width_mm = cfg.width();
-            d.profile.thickness_mm = 2.0;
+            d.profile.thickness_mm = cfg.split_thickness_mm();
             d.profile.flatten_sides();
             d.shank.kind = ShankKind::Split;
-            d.shank.amount = 0.65;
         }
         _ => {
             let width = cfg.width();
@@ -536,11 +774,14 @@ pub fn compose(cfg: &Config) -> RingDesign {
             fill_shoulders(&mut d);
         }
     }
+    if let Some((_, amount, _)) = cfg.shank_preset() {
+        d.shank.amount = amount;
+    }
     if cfg.needs_lost_wax() {
         CastProcess::LostWax.apply(&mut d.draft);
     }
 
-    d.crisp_relief = !cfg.monogram.trim().is_empty() || !cfg.engraving.trim().is_empty();
+    d.crisp_relief = cfg.has_face_artwork() || !cfg.engraving.trim().is_empty();
     let ctx = d.field_context();
 
     match cfg.stone {
@@ -564,11 +805,12 @@ pub fn compose(cfg: &Config) -> RingDesign {
             run.seat.solid = SolidKind::Bead;
             run.seat.height_mm = 0.12;
             run.seat.blend_mm = 0.3;
-            run.bridge_mm = 0.05;
+            run.bridge_mm = cfg.row_spacing.bridge_mm(d.draft.min_section_mm);
             run.seat.v_mm = ctx.crest_v_mm;
             run.gem = Gem { preview_tint: Some(cfg.stone_color.tint()), ..Gem::calibrated(GemCut::Round, mm.clamp(1.0, 3.0)) };
             run.solve_spacing(&ctx);
-            d.layers.layers.push(LayerEntry::new("Eternity row", Layer::SeatRun(run)));
+            let window = cfg.row_coverage.window(&mut run);
+            d.layers.layers.push(LayerEntry::new("Eternity row", Layer::SeatRun(run)).with_window(window));
         }
     }
 
@@ -578,17 +820,19 @@ pub fn compose(cfg: &Config) -> RingDesign {
         let mut t = TilingLayer::default_for(alpha, &ctx);
         t.height_mm = 0.30;
         t.fit_to_side_faces(&ctx, SIDE_FACE_MIN_DRAFT_DEG);
-        t.repeats_around = repeats;
+        t.repeats_around = cfg.pattern_spacing.repeats(repeats);
         t.rows = 1;
         let mut e = LayerEntry::new(alpha, Layer::Tiling(t));
         // On a signet, keep the pattern off the head's own arc.
         if cfg.base.signet().is_some() {
             e.window = Window::except(TOP_DEG, 120.0);
+        } else if cfg.pattern_below_split() {
+            e.window = Window::except(TOP_DEG, 110.0);
         }
         d.layers.layers.push(e);
     }
 
-    if cfg.milgrain {
+    if cfg.milgrain && !cfg.has_face_artwork() {
         let beads = (ctx.circumference_mm / 0.55).round().max(24.0) as u32;
         d.layers.layers.push(LayerEntry::new(
             "Milgrain",
@@ -603,7 +847,11 @@ pub fn compose(cfg: &Config) -> RingDesign {
     }
 
     let monogram = cfg.monogram.trim();
-    if let Some(outline) = cfg.base.signet().filter(|_| !monogram.is_empty()) {
+    if let Some(crest) = cfg.face_crest() {
+        crests::engrave(&mut d, &ctx, crest, cfg.crest_scale);
+    } else if cfg.artwork.is_some() {
+        artwork::engrave(&mut d, &ctx, cfg, preview);
+    } else if let Some(outline) = cfg.base.signet().filter(|_| !monogram.is_empty()) {
         d.texts.push(TextAlpha {
             name: "Monogram".into(),
             text: monogram.chars().take(MONOGRAM_MAX).collect(),

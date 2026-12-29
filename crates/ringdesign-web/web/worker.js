@@ -5,6 +5,22 @@ let waiting = null;
 const quiet = [];
 let busy = false;
 
+// Measure both the finished metal and any set stones, in model coordinates.
+// Sending six numbers avoids a second copy of the mesh for the dimension view.
+function bounds({ metal, stones }) {
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (const vertices of [metal, stones]) {
+    for (let i = 0; i < vertices.length; i += 7) {
+      for (let j = 0; j < 3; j++) {
+        const v = vertices[i + j];
+        if (v < min[j]) min[j] = v;
+        if (v > max[j]) max[j] = v;
+      }
+    }
+  }
+  return { min, max };
+}
+
 function model({ id, kind, config, detail }) {
   try {
     const m = studio.build(JSON.stringify(config), detail);
@@ -14,6 +30,7 @@ function model({ id, kind, config, detail }) {
       planesPerStone: m.planes_per_stone(), centres: m.stone_centres(), info: JSON.parse(m.info()),
     };
     m.free();
+    if (kind === "ring" && detail >= 2) out.info.bounds = bounds(out);
     postMessage(out, [out.metal.buffer, out.faces.buffer, out.stones.buffer, out.planes.buffer, out.centres.buffer]);
   } catch (e) {
     postMessage({ id, kind, detail, error: String(e?.message ?? e) });
