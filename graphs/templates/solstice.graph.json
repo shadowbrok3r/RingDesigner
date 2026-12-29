@@ -1,5 +1,5 @@
 {
-  "format_version": 1,
+  "format_version": 2,
   "name": "Solstice — solar palmette signet",
   "mode": "SandRing",
   "nodes": [
@@ -45,6 +45,7 @@
         "body_fair": 1.0,
         "crest_round_mm": 0.6,
         "dome": 1.0,
+        "fair_deg": 0.0,
         "hollow_mm": 0.0,
         "length_mm": 14.2,
         "loft": 1.0,
@@ -516,7 +517,8 @@
           }
         ],
         "feather_mm": 0.15,
-        "invert": false
+        "invert": false,
+        "on_face": false
       },
       "pos": [
         0.0,
@@ -722,7 +724,8 @@
           }
         ],
         "feather_mm": 0.15,
-        "invert": false
+        "invert": false,
+        "on_face": false
       },
       "pos": [
         0.0,

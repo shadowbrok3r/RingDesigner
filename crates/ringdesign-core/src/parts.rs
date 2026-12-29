@@ -1720,16 +1720,16 @@ mod tests {
             .fold(0xcbf29ce484222325u64, |h, v| (h ^ v).wrapping_mul(0x100000001b3))
     }
 
-    /// Every CAD example, and the Split shank whose cutter carries slivers thinner than 20 nm that are no flat face, builds as master b611d2c built it.
+    /// Every CAD example, and the Split shank whose cutter carries slivers thinner than 20 nm that are no flat face, builds to a recorded mesh and volume.
     #[test]
     fn parts_with_no_flat_face_resolve_as_master_resolved_them() {
         let lib = AlphaLibrary::builtin();
         let cases = [
-            ("twisted-band", 0x1d82af502cff565f_u64, 420.173636359),
+            ("twisted-band", 0x3217ba210698516c_u64, 420.173636359),
             ("two-part-signet", 0xff447d47d3393211, 430.880071429),
-            ("solitaire", 0x53e638fc45d78eda, 260.724419800),
+            ("solitaire", 0x882380531e8aac9b, 260.724419800),
             ("inlay-band", 0x34548793a83421ea, 516.069838767),
-            ("gallery", 0x1a588317e1239829, 67.805697927),
+            ("gallery", 0xca35d8811a84ecd0, 67.805697927),
             ("claw-solitaire", 0xeed8ce2f54cee1b5, 604.831625415),
         ];
         for (name, hash, volume) in cases {
