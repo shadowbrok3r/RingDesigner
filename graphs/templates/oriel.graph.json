@@ -1,5 +1,5 @@
 {
-  "format_version": 1,
+  "format_version": 2,
   "name": "Oriel — jewelled lantern",
   "mode": "SandRing",
   "nodes": [
@@ -45,6 +45,7 @@
         "body_fair": 1.0,
         "crest_round_mm": 0.0,
         "dome": 0.0,
+        "fair_deg": 0.0,
         "hollow_mm": 0.0,
         "length_mm": 16.8,
         "loft": 1.0,
@@ -2141,7 +2142,8 @@
           }
         ],
         "feather_mm": 0.1,
-        "invert": false
+        "invert": false,
+        "on_face": false
       },
       "pos": [
         0.0,
@@ -4052,7 +4054,8 @@
           }
         ],
         "feather_mm": 0.08,
-        "invert": false
+        "invert": false,
+        "on_face": false
       },
       "pos": [
         0.0,
