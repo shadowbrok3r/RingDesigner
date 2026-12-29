@@ -138,10 +138,14 @@ fn winding(l: &[Curve], sign: f64) -> Vec<Curve> {
 }
 
 /// Every region revolved `angle_rad` about the axis through `pivot`, holes included, as one body
-/// with a lump per region.
+/// with a lump per region. The axis must lie in `plane`.
 pub fn revolve(plane: Plane, regions: &[Region], pivot: [f64; 3], axis: [f64; 3], angle_rad: f64) -> Result<Body> {
+    let length = dot(axis, axis).sqrt();
+    let in_plane = plane.normal().is_some_and(|n| dot(axis, n).abs() <= 1e-9 * length) && plane.distance_to(pivot).is_some_and(|d| d.abs() <= 1e-9);
     swept(regions, "Revolution", |r| {
-        if r.holes.is_empty() {
+        if !in_plane {
+            None
+        } else if r.holes.is_empty() {
             brep::revolve(plane, &r.outer, pivot, axis, angle_rad)
         } else {
             brep::revolve_region(plane, &r.loops(), pivot, axis, angle_rad)

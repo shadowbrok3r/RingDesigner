@@ -28,6 +28,7 @@ fn kind(s: &Surface) -> String {
         Surface::Sphere(_) => "sphere",
         Surface::Torus(_) => "torus",
         Surface::Nurbs(_) => "nurbs",
+        Surface::Offset(_) => "offset",
     }
     .into()
 }

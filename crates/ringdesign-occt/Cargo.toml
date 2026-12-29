@@ -21,7 +21,7 @@ required-features = ["kernel-occt"]
 
 [dependencies]
 ringdesign-core.workspace = true
-cadkernel = { git = "https://github.com/HakanSeven12/cadkernel.git", rev = "920ff591028ab4ba13648b920d9d333ec3b7d44b", default-features = false, features = ["brep", "offset"] }
+cadkernel = { package = "opencadkernel", git = "https://github.com/shadowbrok3r/cadkernel.git", rev = "2a867b90c5431007a04454089852a2be584a26d2", default-features = false, features = ["brep", "offset"] }
 serde.workspace = true
 serde_json.workspace = true
 anyhow.workspace = true

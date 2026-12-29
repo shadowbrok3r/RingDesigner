@@ -48,8 +48,8 @@ pub fn inspect(d: &RingDesign, e: &Evaluated) -> Vec<PairReport> {
             let lower = aabb_distance(&a.mesh, &b.mesh);
             let (interference, note) = if lower > 1e-6 {
                 (Some(0.0), "Disjoint component bounds".to_string())
-            } else if a.made.is_some() || b.made.is_some() {
-                // A part a builder made is a mesh: the overlap is measured by csg.
+            } else if a.made.is_some() || b.made.is_some() || super::spline_faces(&a.body) + super::spline_faces(&b.body) > super::MAX_SPLINE_BOOLEAN_FACES {
+                // A part a builder made is a mesh, and spline walls are slow in the kernel: csg measures the overlap.
                 let solid = |c: &super::EvaluatedComponent| crate::csg::Solid { v: c.trace.positions.clone(), f: c.mesh.faces.clone() };
                 match crate::csg::combine(&solid(a), &solid(b), crate::csg::Op::Intersect) {
                     Ok(common) => (Some(common.volume()), "Mesh intersection measured by csg".into()),
