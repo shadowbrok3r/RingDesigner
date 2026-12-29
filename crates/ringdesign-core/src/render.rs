@@ -388,8 +388,13 @@ pub fn write_png(
 
 /// A looping turntable GIF as bytes: `frames` yaw steps around one revolution.
 pub fn turntable_gif_bytes(m: &Mesh, frames: usize, edge: usize, tint: [f32; 3]) -> anyhow::Result<Vec<u8>> {
+    turntable_parts_gif_bytes(&[Part::metal(m, tint)], frames, edge)
+}
+
+/// A looping turntable with the same materials and stones as a multi-part hero frame.
+pub fn turntable_parts_gif_bytes(parts: &[Part], frames: usize, edge: usize) -> anyhow::Result<Vec<u8>> {
     let mut out = Vec::new();
-    encode_turntable(&mut out, m, frames, edge, tint)?;
+    encode_turntable(&mut out, parts, frames, edge)?;
     Ok(out)
 }
 
@@ -401,10 +406,10 @@ pub fn write_turntable_gif(
     edge: usize,
     tint: [f32; 3],
 ) -> anyhow::Result<()> {
-    encode_turntable(std::fs::File::create(path)?, m, frames, edge, tint)
+    encode_turntable(std::fs::File::create(path)?, &[Part::metal(m, tint)], frames, edge)
 }
 
-fn encode_turntable<W: std::io::Write>(w: W, m: &Mesh, frames: usize, edge: usize, tint: [f32; 3]) -> anyhow::Result<()> {
+fn encode_turntable<W: std::io::Write>(w: W, parts: &[Part], frames: usize, edge: usize) -> anyhow::Result<()> {
     use image::codecs::gif::{GifEncoder, Repeat};
     use image::{Delay, Frame, RgbaImage};
 
@@ -413,7 +418,7 @@ fn encode_turntable<W: std::io::Write>(w: W, m: &Mesh, frames: usize, edge: usiz
     enc.set_repeat(Repeat::Infinite)?;
     for k in 0..frames {
         let yaw = k as f64 / frames as f64 * std::f64::consts::TAU;
-        let rgb = render_ss(m, yaw, 1.12, edge, edge, 2, tint);
+        let rgb = render_parts_ss(parts, yaw, 1.12, edge, edge, 2);
         let mut rgba = RgbaImage::new(edge as u32, edge as u32);
         for (i, p) in rgba.pixels_mut().enumerate() {
             *p = image::Rgba([rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2], 255]);

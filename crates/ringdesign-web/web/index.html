@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en" data-metal="silver">
+<html lang="en" data-shop="kings">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Design a ring | Kings of Alchemy</title>
-<meta name="description" content="Shape a ring in 3D, pick the metal and stone, and ask Kings of Alchemy for a price.">
-<meta name="theme-color" content="#000000">
+<title>Ring studio | Kings of Alchemy</title>
+<meta name="description" content="Design a custom signet or band in 3D. Choose the silhouette, metal, crest and lettering, then request a quote from Kings of Alchemy.">
+<meta name="theme-color" content="#080a0b">
 <meta name="robots" content="noindex">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/grenze-gotisch.woff2" as="font" type="font/woff2" crossorigin>
@@ -14,90 +14,309 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<a class="skip" href="#panel">Skip to the choices</a>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="seal-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M4 12 12 5 20 12 12 19ZM8 9l8 6M8 15l8-6"/></symbol>
+  <symbol id="zoom-icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6M10 7v6"/></symbol>
+  <symbol id="ruler-icon" viewBox="0 0 24 24"><path d="M2 7h20v10H2zM6 7v5M10 7v3M14 7v5M18 7v3"/></symbol>
+  <symbol id="mark" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16"/><path d="M20 2 36 30H4ZM6 13h28L20 38ZM20 6v28M2 20h36"/><circle cx="20" cy="20" r="6"/></symbol>
+  <symbol id="gem-icon" viewBox="0 0 24 24"><path d="M2 9l5-6h10l5 6-10 12zM2 9h20M12 3L8 9l4 12 4-12z"/></symbol>
+  <symbol id="band-icon" viewBox="0 0 24 24"><ellipse cx="12" cy="10" rx="10" ry="6"/><path d="M2 10v4a10 6 0 0 0 20 0v-4M3 13q9-8 18 0"/></symbol>
+  <symbol id="metal-icon" viewBox="0 0 24 24"><path d="M3 15l2-6 11-5 5 3 1 6-12 6zM5 9l5 3 11-5M10 12v7"/></symbol>
+  <symbol id="detail-icon" viewBox="0 0 24 24"><path d="M3 21l3-9 13-9 2 2-9 13zM6 12l6 6M3 21l5-5M14 7l3 3"/></symbol>
+  <symbol id="undo-icon" viewBox="0 0 24 24"><path d="M8 4L3 9l5 5M3 9h11a6 6 0 0 1 0 12h-4"/></symbol>
+  <symbol id="link-icon" viewBox="0 0 24 24"><path d="M9 15l6-6m-4-2 3-3a4.3 4.3 0 0 1 6 6l-3 3m-4 4-3 3a4.3 4.3 0 0 1-6-6l3-3"/></symbol>
+  <symbol id="grid-icon" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></symbol>
+  <symbol id="close-icon" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19L19 5"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="fit" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M9 20H4v-5m16 0v5h-5"/></symbol>
+  <symbol id="upload-icon" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6"/></symbol>
+  <symbol id="move-icon" viewBox="0 0 24 24"><path d="M2 12h20M12 2v20M5 9l-3 3 3 3m14-6 3 3-3 3M9 5l3-3 3 3M9 19l3 3 3-3"/></symbol>
+  <symbol id="rotate" viewBox="0 0 24 24"><path d="M7 16c-7-2-6-10 5-10 12 0 14 11-1 11m3-3-3 3 3 3"/></symbol>
+  <symbol id="compare-icon" viewBox="0 0 24 24"><path d="M12 3v18M8 6H3v12h5m8 0h5V6h-5"/></symbol>
+</svg>
+<a class="skip" href="#panel">Skip to ring options</a>
 <header class="head">
-  <a class="wordmark" href="https://kingsofalchemy.com/">Kings of Alchemy</a>
-  <a class="back" href="https://kingsofalchemy.com/collections/all">Back to the shop</a>
+  <a class="wordmark" href="https://kingsofalchemy.com/"><svg aria-hidden="true"><use href="#mark"/></svg>Kings of Alchemy</a>
+  <button id="gallery" disabled><svg><use href="#grid-icon"/></svg>Designs</button>
+  <div class="tools">
+    <button id="undo" aria-label="Undo" title="Undo" disabled><svg><use href="#undo-icon"/></svg></button>
+    <button id="redo" aria-label="Redo" title="Redo" disabled><svg><use href="#undo-icon"/></svg></button>
+    <button id="copy" aria-label="Copy design link" title="Copy design link" disabled><svg><use href="#link-icon"/></svg><span>Copy link</span></button>
+    <button id="download" hidden disabled title="Save a private PNG of this proof" aria-label="Save proof image"><svg><use href="#upload-icon"/></svg><span>Save proof</span></button>
+    <a class="back" href="https://kingsofalchemy.com/collections/all">Back to shop</a>
+  </div>
 </header>
 <main class="bench">
-  <section class="look" aria-label="Your ring">
-    <canvas id="ring" tabindex="0" role="img" aria-label="Your ring in 3D. Use the arrow keys to turn it."></canvas>
-    <p class="wait" id="wait" role="status">Heating the crucible</p>
+  <section class="look" aria-labelledby="title">
+    <div class="caption">
+      <span id="collection"></span>
+      <h1 id="title">Ring studio</h1>
+      <p id="tally" aria-live="polite"></p>
+    </div>
+    <button id="compare" disabled><svg><use href="#compare-icon"/></svg>Compare</button>
+    <div class="scene">
+      <canvas id="ring" tabindex="0" role="img" aria-label="3D ring. Drag or use arrow keys to rotate. Use plus and minus to zoom."></canvas>
+      <p class="wait" id="wait" role="status">Preparing the 3D preview…</p>
+    </div>
+    <div class="quick-metal" role="group" aria-label="Preview metal">
+      <button type="button" data-metal="silver" title="Sterling silver" aria-label="Sterling silver" disabled><i class="disc disc--silver"></i></button>
+      <button type="button" data-metal="gold" title="24k gold plate" aria-label="24k gold plate" disabled><i class="disc disc--gold"></i></button>
+      <button type="button" data-metal="bronze" title="Bronze" aria-label="Bronze" disabled><i class="disc disc--bronze"></i></button>
+    </div>
+    <div class="zoom" role="group" aria-label="Magnification">
+      <button type="button" id="closer" aria-label="Zoom in" title="Zoom in"><svg><use href="#plus"/></svg></button>
+      <button type="button" id="fit-view" aria-label="Reset view" title="Reset view"><svg><use href="#fit"/></svg></button>
+      <button type="button" id="farther" aria-label="Zoom out" title="Zoom out"><svg><use href="#minus"/></svg></button>
+    </div>
     <div class="look__foot">
-      <p class="tally" id="tally" aria-live="polite"></p>
+      <button type="button" id="dimensions" disabled><svg><use href="#ruler-icon"/></svg>Dimensions</button>
+      <button type="button" id="move-art" aria-pressed="false" hidden><svg><use href="#move-icon"/></svg>Move art</button>
       <div class="views" role="group" aria-label="View">
-        <button type="button" data-view="three">Angle</button>
-        <button type="button" data-view="front">Front</button>
-        <button type="button" data-view="top">Top</button>
-        <button type="button" data-view="side">Side</button>
+        <button type="button" data-view="three" aria-pressed="true">Angle</button>
+        <button type="button" data-view="top" aria-pressed="false">Top</button>
+        <button type="button" data-view="front" aria-pressed="false">Front</button>
+        <button type="button" data-view="side" aria-pressed="false">Side</button>
+        <button type="button" data-view="edge" aria-pressed="false" hidden>Inscription</button>
       </div>
     </div>
   </section>
-  <section class="panel" id="panel" tabindex="-1">
-    <h1>Design a ring</h1>
-    <p class="lede">Turn it around. Change your mind. Nothing gets poured until you say so.</p>
-    <form id="choices" autocomplete="off">
-      <fieldset class="opt" id="shapes"><legend>Shape</legend><div class="shapes" id="shape-list"></div><p class="hint" id="blurb"></p></fieldset>
-      <div class="pair">
-        <label class="opt">US size<select id="size"></select><span class="hint" id="inside"></span></label>
-        <label class="opt"><span id="width-name">Band width</span> <output id="width-out" for="width"></output><input type="range" id="width" step="0.5"></label>
+  <section class="panel" id="panel" tabindex="-1" aria-label="Ring options">
+    <div class="scroll">
+      <div class="heading"><h2>Design your ring</h2><button type="button" class="plain" id="again" disabled>Reset</button></div>
+      <div class="categories" role="group" aria-label="Design options">
+        <button type="button" aria-controls="band-section" aria-pressed="true"><svg><use href="#band-icon"/></svg>Shape &amp; fit</button>
+        <button type="button" aria-controls="face-section" aria-pressed="false"><svg><use href="#seal-icon"/></svg>Face</button>
+        <!-- stones-tab -->
+        <button type="button" aria-controls="detail-section" aria-pressed="false"><svg><use href="#detail-icon"/></svg>Edges</button>
+        <button type="button" aria-controls="metal-section" aria-pressed="false"><svg><use href="#metal-icon"/></svg>Metal</button>
       </div>
-      <fieldset class="opt row"><legend>Metal</legend>
-        <label><input type="radio" name="metal" value="silver" checked><i class="disc disc--silver"></i>.925 silver</label>
-        <label><input type="radio" name="metal" value="bronze"><i class="disc disc--bronze"></i>Bronze</label>
-        <label><input type="radio" name="metal" value="gold"><i class="disc disc--gold"></i>24k gold plated</label>
-        <p class="hint" id="metal-note" hidden>24k gold plated over .925 silver.</p>
-      </fieldset>
-      <div id="stones">
-        <fieldset class="opt row"><legend>Stones</legend>
-          <label><input type="radio" name="stone" value="none" checked>None</label>
-          <label><input type="radio" name="stone" value="one">One on top</label>
-          <label id="row-option"><input type="radio" name="stone" value="row">All the way around</label>
-        </fieldset>
-        <div id="stone-more" class="more" hidden>
-          <fieldset class="opt row" id="cuts"><legend>Cut</legend></fieldset>
-          <fieldset class="opt row" id="settings"><legend>Setting</legend>
-            <label><input type="radio" name="setting" value="claws" checked>Claws</label>
-            <label><input type="radio" name="setting" value="collar">Metal collar</label>
+      <form id="choices" autocomplete="off" inert>
+        <section id="band-section" aria-label="Shape and fit">
+          <div class="options">
+            <div class="families" role="group" aria-label="Browse shapes">
+              <button type="button" data-family="signet" aria-pressed="false">Signets</button>
+              <button type="button" data-family="band" aria-pressed="true">Bands</button>
+            </div>
+            <fieldset aria-label="Shape"><div class="shapes" id="shape-list"></div><p class="hint" id="blurb"></p></fieldset>
+            <div class="dimensions">
+              <label class="opt">US size<select id="size"></select><span class="hint" id="inside"></span></label>
+              <label class="opt"><span id="width-name">Band width</span><output id="width-out" for="width"></output><input type="range" id="width" step="0.1"></label>
+            </div>
+            <button type="button" class="plain" id="size-guide">Find my size in millimeters</button>
+            <fieldset class="row" id="strength" hidden><legend id="strength-name"></legend>
+              <label><input type="radio" name="strength" value="0">Subtle</label>
+              <label><input type="radio" name="strength" value="1">Original</label>
+              <label><input type="radio" name="strength" value="2">Pronounced</label>
+            </fieldset>
+            <p class="hint" id="split-note" hidden></p>
+          </div>
+        </section>
+        <section id="metal-section" aria-label="Metal" hidden>
+          <fieldset class="options metals" aria-label="Metal">
+            <label><input type="radio" name="metal" value="silver" checked><i class="disc disc--silver"></i>Sterling silver<small>.925 silver</small></label>
+            <label><input type="radio" name="metal" value="gold"><i class="disc disc--gold"></i>24k gold plate<small>Over .925 silver</small></label>
+            <label><input type="radio" name="metal" value="bronze"><i class="disc disc--bronze"></i>Bronze</label>
           </fieldset>
-          <fieldset class="opt row row--tight" id="colors"><legend>Color</legend></fieldset>
-          <label class="opt">Stone size <output id="gem-out" for="gem"></output><input type="range" id="gem" step="0.5"></label>
-          <p class="hint">Pick the color you want and we name the stone in the quote. Lab-grown is our usual. Ask if you want natural.</p>
-        </div>
-      </div>
-      <label class="opt" id="monogram-wrap" hidden>Letters on the face<input id="monogram" maxlength="3" size="6" placeholder="Up to 3 letters"></label>
-      <div id="sides" hidden>
-        <fieldset class="opt row"><legend>Pattern on the edges</legend><div class="row" id="patterns"></div></fieldset>
-        <label class="opt">Words on the edge<input id="engraving" maxlength="24" placeholder="Up to 24 characters"><span class="hint">Raised letters around the side of the band. They take the place of a pattern.</span></label>
-      </div>
-      <fieldset class="opt row" id="fonts" hidden><legend>Lettering</legend>
-        <label><input type="radio" name="font" value="serif" checked>Serif</label>
-        <label><input type="radio" name="font" value="script">Script</label>
-      </fieldset>
-      <p class="hint" id="undrawn" role="status" hidden></p>
-      <label class="tick" id="beads-wrap"><input type="checkbox" id="beads">A line of small beads down the middle</label>
-    </form>
-    <div class="keep"><button type="button" class="btn btn--ghost" id="copy">Copy a link to this ring</button><button type="button" class="plain" id="again">Start over</button></div>
-    <form id="ask" class="ask" novalidate>
-      <h2>Ask what it costs</h2>
-      <p>We weigh your design and email you a price. Most rings take 2 to 3 weeks to make, longer with stones.</p>
-      <p class="sum" id="sum"></p>
-      <label class="opt">Name<input name="name" autocomplete="name" maxlength="80" required></label>
-      <label class="opt">Email<input name="email" type="email" autocomplete="email" maxlength="120" required></label>
-      <label class="opt">Anything we should know?<textarea name="notes" rows="3" maxlength="1500" placeholder="Not sure of your size, need it by a date, want a natural stone"></textarea></label>
-      <label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
-      <p class="wrong" id="wrong" role="alert" hidden></p>
-      <button class="btn btn--dark" id="send">Ask for a price</button>
-    </form>
-    <div class="done" id="done" tabindex="-1" hidden>
-      <h2>We have your ring</h2>
-      <p>Your design number is <strong id="ref"></strong>. We'll email a price to <span id="to"></span>.</p>
-      <button type="button" class="btn btn--ghost" id="more">Change something and ask again</button>
+          <fieldset class="row" id="finishes"><legend>Surface finish</legend>
+            <label><input type="radio" name="finish" value="Polished">Polished</label>
+            <label><input type="radio" name="finish" value="Satin">Satin</label>
+            <label><input type="radio" name="finish" value="Matte">Matte</label>
+          </fieldset>
+          <p class="hint" id="finish-note"></p>
+          <p class="hint">The estimate covers the metal in this design. Gold plating uses a sterling silver base. Final weight depends on finishing.</p>
+        </section>
+        <!-- stones -->
+        <section id="face-section" aria-label="Signet face" hidden>
+          <div class="options">
+            <fieldset class="row mode"><legend>Face design</legend>
+              <label><input type="radio" name="face" value="crest">Kamon</label>
+              <label><input type="radio" name="face" value="artwork">Upload</label>
+              <label><input type="radio" name="face" value="letters">Initials</label>
+              <label><input type="radio" name="face" value="plain">Plain</label>
+            </fieldset>
+            <div id="art-editor" hidden>
+              <input type="file" id="art-file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" hidden>
+              <div id="art-start">
+                <button type="button" id="art-pick">
+                  <svg aria-hidden="true"><use href="#upload-icon"/></svg>
+                  <strong>Choose your artwork</strong>
+                  <span>Drop a crest, logo or line drawing here</span>
+                  <span class="hint">PNG, JPEG, WebP or simple SVG · up to 8 MB</span>
+                </button>
+                <p class="hint">Use a dark design on a white or transparent background. We'll trim the margins and cut the dark areas into the metal.</p>
+                <button type="button" id="art-sample"><img src="compass.svg" alt="" width="46" height="46"><span>Try a sample crest<small>Moon &amp; compass</small></span></button>
+              </div>
+              <p id="art-status" role="status" class="hint" hidden></p>
+              <div id="art-controls" hidden>
+                <div class="art-source">
+                  <canvas id="ink" aria-label="Engraving mask. Dark areas will be cut."></canvas>
+                  <div><strong>Your artwork</strong><p class="hint">Black areas are engraved.</p>
+                    <div><button type="button" id="art-replace" class="plain">Replace</button><button type="button" id="art-remove" class="plain">Remove</button></div>
+                  </div>
+                </div>
+                <details id="ink-settings">
+                  <summary>Adjust contrast &amp; invert</summary>
+                  <label class="opt">Ink threshold<output id="threshold-out" for="threshold"></output><input type="range" id="threshold" min="1" max="255"></label>
+                  <label class="tick"><input type="checkbox" id="invert">Engrave light areas instead</label>
+                </details>
+                <label class="opt">Artwork size<output id="art-scale-out" for="art-scale"></output><input type="range" id="art-scale" min="20" max="100"></label>
+                <div class="art-pair">
+                  <label class="opt">Rotation<output id="art-rotation-out" for="art-rotation"></output><input type="range" id="art-rotation" min="-180" max="180"></label>
+                  <label class="opt">Cut depth<output id="art-depth-out" for="art-depth"></output><input type="range" id="art-depth" min="150" max="350" step="10"></label>
+                </div>
+                <div class="position-head"><strong>Position</strong><button type="button" id="art-center" class="plain">Center artwork</button></div>
+                <p class="hint" id="move-hint">Choose Move art to drag on the ring. Reduce the size for more room around the edge.</p>
+                <div class="art-pair">
+                  <label class="opt">Across<output id="art-x-out" for="art-x"></output><input type="range" id="art-x" min="-80" max="80"></label>
+                  <label class="opt">Down<output id="art-y-out" for="art-y"></output><input type="range" id="art-y" min="-80" max="80"></label>
+                </div>
+                <p id="fine-art" class="hint" hidden>Some strokes or gaps may soften in casting. Try a larger face or simplify the artwork. The workshop will check before quoting.</p>
+              </div>
+              <p class="hint privacy">Your original stays on this device. Only the engraving and ring details go to the workshop when you submit a request. Save an editable copy under Designs.</p>
+            </div>
+            <div id="kamon">
+              <fieldset><legend>Family crest</legend><div id="crest-list"></div></fieldset>
+              <div id="crest-note"><strong id="crest-name"></strong><p class="hint" id="crest-gloss"></p></div>
+              <label class="opt">Crest size<output id="crest-out" for="crestScale"></output><input type="range" id="crestScale" step="1" min="70" max="100"></label>
+              <p class="hint" id="delicate" hidden>Some lines may soften at this size. Try a larger crest or face.</p>
+            </div>
+            <div id="personal" hidden>
+              <label class="opt">Face monogram<input id="monogram" maxlength="3" placeholder="Up to 3 letters" autocomplete="off"></label>
+              <fieldset class="row"><legend>Lettering</legend>
+                <label><input type="radio" name="faceFont" value="serif">Serif</label>
+                <label><input type="radio" name="faceFont" value="script">Script</label>
+              </fieldset>
+              <p class="hint">The face and edge share the same lettering style.</p>
+            </div>
+            <p class="hint" id="blank-face" hidden>Leave the face polished. You can still add an inscription to the edge.</p>
+            <button type="button" class="view-face plain" id="inspect"><svg><use href="#zoom-icon"/></svg>Inspect face</button>
+          </div>
+        </section>
+        <section id="detail-section" aria-label="Personalization" hidden>
+          <div class="options">
+            <div id="sides" hidden>
+              <fieldset><legend>Edge pattern</legend><div class="row" id="patterns"></div></fieldset>
+              <fieldset class="row" id="spacing"><legend>Pattern spacing</legend>
+                <label><input type="radio" name="spacing" value="Wide">Wide</label>
+                <label><input type="radio" name="spacing" value="Classic">Classic</label>
+                <label><input type="radio" name="spacing" value="Close">Close</label>
+              </fieldset>
+              <p class="hint" id="placement" hidden>The pattern stops below the split rails to keep the grooves clear.</p>
+              <p class="hint" id="fine-pattern" hidden>Some lines or gaps are too fine to cast clearly. Try wider spacing or a different pattern. We’ll review the details before quoting.</p>
+              <label class="opt">Edge inscription<input id="engraving" maxlength="24" placeholder="Up to 24 characters"><span class="hint">Raised letters on the side of the band replace the edge pattern.</span></label>
+            </div>
+            <fieldset class="row" id="fonts" hidden><legend>Lettering</legend>
+              <label><input type="radio" name="font" value="serif" checked>Serif</label>
+              <label><input type="radio" name="font" value="script">Script</label>
+            </fieldset>
+            <label class="tick" id="beads-wrap"><input type="checkbox" id="beads">Milgrain along the center of the band</label>
+            <div id="side-note">
+              <p class="hint">For lettering and patterns, switch to a wide band or split shank. Choose a signet to upload artwork, add a crest or engrave initials.</p>
+              <button type="button" id="change-band" class="plain">Browse shapes</button>
+            </div>
+          </div>
+        </section>
+        <p class="hint" id="undrawn" role="status" hidden></p>
+      </form>
     </div>
+    <footer>
+      <p id="reference-price" class="hint" hidden></p>
+      <div><span>Est. metal weight</span><strong id="weight">—</strong></div>
+      <button class="btn" id="review" disabled>Review &amp; request quote</button>
+    </footer>
   </section>
 </main>
-<div class="bar" id="bar"><p id="bar-say"></p><a class="btn" href="#ask">Ask for a price</a></div>
-<noscript><p class="flat">This page draws rings with JavaScript. Turn it on, or write to us from the shop's contact page.</p></noscript>
+<dialog id="designs" aria-labelledby="gallery-title">
+  <button class="close" aria-label="Close"><svg><use href="#close-icon"/></svg></button>
+  <h2 id="gallery-title">Starting designs</h2>
+  <p class="hint">Choose a ring to customize. Your US size stays the same.</p>
+  <div id="starters"></div>
+  <div class="saved-head"><h3>Saved on this device</h3><button type="button" id="bookmark" class="plain">Save this design</button></div>
+  <div id="saved"></div>
+  <p id="saved-note" class="hint" role="status"></p>
+</dialog>
+<dialog id="comparison" aria-labelledby="compare-title">
+  <button class="close" aria-label="Close"><svg><use href="#close-icon"/></svg></button>
+  <h2 id="compare-title">Compare designs</h2>
+  <p class="hint" id="compare-hint"></p>
+  <div class="versions">
+    <section id="pinned" hidden><h3>Saved design</h3><canvas width="480" height="380"></canvas></section>
+    <section id="current"><h3>Current design</h3><canvas width="480" height="380"></canvas></section>
+  </div>
+  <div class="compare-actions">
+    <button id="use-pin" class="plain" hidden>Restore saved design</button>
+    <button id="pin" class="btn">Save for comparison</button>
+  </div>
+  <table id="differences" aria-label="Ring specifications" hidden>
+    <thead><tr><th scope="col">Detail</th><th scope="col">Saved</th><th scope="col">Current</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</dialog>
+<dialog id="measurements" aria-labelledby="measurements-title">
+  <button class="close" aria-label="Close"><svg><use href="#close-icon"/></svg></button>
+  <h2 id="measurements-title">Ring dimensions</h2>
+  <p class="hint">Front and side at the same scale. Measurements include raised details.</p>
+  <canvas id="drawing" width="1280" height="730" aria-label="Dimensioned front and side views of the current design"></canvas>
+  <dl id="dimensions-list"></dl>
+</dialog>
+<dialog id="sizing" aria-labelledby="fit-title">
+  <button class="close" aria-label="Close"><svg><use href="#close-icon"/></svg></button>
+  <h2 id="fit-title">Find your size</h2>
+  <p class="hint">Measure straight across the inside of a ring that fits, or use the circumference from a ring sizer.</p>
+  <form id="measure">
+    <label class="opt">Measurement<select id="metric"><option value="diameter">Inside diameter</option><option value="circumference">Inside circumference</option></select></label>
+    <label class="opt">Millimeters<input id="millimeters" type="number" step="any" inputmode="decimal" required></label>
+    <p id="nearest" role="status"></p>
+    <button id="apply-size" class="btn">Use this size</button>
+  </form>
+</dialog>
+<dialog id="proof" aria-labelledby="proof-title">
+  <button class="close" aria-label="Close"><svg><use href="#close-icon"/></svg></button>
+  <h2 id="proof-title">Approve your engraving</h2>
+  <div class="proof-layout">
+    <div>
+      <canvas id="proof-image" width="900" height="900" aria-label="Close-up rendered from your engraved ring"></canvas>
+      <div class="families" id="proof-views">
+        <button type="button" aria-pressed="true" id="proof-top">Face</button>
+        <button type="button" aria-pressed="false" id="proof-angle">3D angle</button>
+        <button type="button" id="proof-save">Save PNG</button>
+      </div>
+    </div>
+    <div class="proof-copy">
+      <strong id="proof-id"></strong>
+      <dl id="proof-spec"></dl>
+      <p class="hint" id="proof-note"></p>
+      <label class="tick"><input type="checkbox" id="rights">I own this artwork or have permission to use it.</label>
+      <label class="tick"><input type="checkbox" id="approve">I approve the size, position, rotation and depth shown in this proof.</label>
+      <button type="button" class="btn" id="accept-proof" disabled>Continue to quote</button>
+      <button type="button" class="plain" id="edit-proof">Edit my engraving</button>
+    </div>
+  </div>
+</dialog>
+<dialog id="quote" aria-labelledby="review-title">
+  <button class="close" aria-label="Close"><svg><use href="#close-icon"/></svg></button>
+  <h2 id="review-title">Review your ring</h2>
+  <form id="ask" novalidate>
+    <button type="button" id="recheck" class="plain" hidden>Return to engraving proof</button>
+    <dl id="sum"></dl>
+    <p class="hint" id="review-price" hidden></p>
+    <p id="quote-note">We’ll email a quote for this design. Most rings take 2 to 3 weeks to make, depending on the details.</p>
+    <label class="opt">Name<input name="name" autocomplete="name" maxlength="80" required></label>
+    <label class="opt">Email<input name="email" type="email" autocomplete="email" maxlength="120" required></label>
+    <label class="opt">Notes <small>(optional)</small><textarea name="notes" rows="3" maxlength="1500" placeholder="Sizing questions, special requests or delivery date"></textarea></label>
+    <label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+    <p class="wrong" id="wrong" role="alert" hidden></p>
+    <button class="btn" id="send">Request quote</button>
+  </form>
+  <div id="done" tabindex="-1" hidden>
+    <h3>Request received</h3>
+    <p>Your design number is <strong id="ref"></strong>. <span id="delivery"></span></p>
+    <button type="button" class="plain" id="more">Return to design</button>
+  </div>
+</dialog>
+<div id="notice" role="status" hidden></div>
+<noscript>Turn on JavaScript to design your ring in 3D.</noscript>
 <script type="module" src="app.js"></script>
 </body>
 </html>

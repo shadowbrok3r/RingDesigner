@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ring Studio design priorities | Kings of Alchemy</title>
+<style>
+@font-face{font-family:Grenze;src:url("fonts/grenze-gotisch.woff2") format("woff2");font-display:swap}
+@font-face{font-family:Alegreya;src:url("fonts/alegreya-sans-400.woff2") format("woff2");font-display:swap}
+@font-face{font-family:Alegreya;src:url("fonts/alegreya-sans-700.woff2") format("woff2");font-weight:700;font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;background:#0e1113;color:#ebf1f2;font:19px/1.44 Alegreya,system-ui,sans-serif}
+header{background:#050708;color:#f0f5f6;padding:1.25rem 0 2rem}
+nav,article,header div{width:min(880px,90%);margin:auto}
+nav{display:flex;align-items:center;justify-content:space-between}
+nav span{font:1.6rem Grenze,Georgia,serif}nav a{color:#70e4e9}
+a{color:#70e4e9;text-underline-offset:.2em}
+h1,h2,h3,p{margin:0}h1,h2,h3{font-family:Grenze,Georgia,serif;font-weight:490;line-height:1.1}
+h1{font-size:clamp(2.4rem,6vw,4rem);margin:2.6rem 0 1rem;max-width:25ch}
+header p{max-width:65ch;color:#c1cccf}
+h2{font-size:1.8rem;margin:2rem 0 1rem}
+ul,ol{padding:0;list-style:none}
+ul{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+ul li{border-left:3px solid #23747c;padding-left:1rem}
+ul a{font-weight:700;display:block;margin-bottom:.35rem}
+ol{counter-reset:rank}
+ol li{display:grid;grid-template-columns:2.4rem 1fr;padding:1.3rem 0;border-top:1px solid #364147}
+ol li:before{counter-increment:rank;content:counter(rank);color:#70e4e9;font-size:1.55rem;line-height:1}
+h3{font-size:1.45rem}ol p{margin-top:.55rem;max-width:70ch}
+footer{border-top:1px solid #364147;padding:1.5rem 0 3rem;color:#abb6bc}
+@media(max-width:620px){ul{grid-template-columns:1fr}nav span{font-size:1.25rem}body{font-size:17px}}
+</style>
+</head>
+<body>
+<header>
+<nav><span>Kings of Alchemy</span><a href="./">Open studio</a></nav>
+<div>
+<h1>Put the family crest first.</h1>
+<p>The Kings of Alchemy collection opens on an engraved silver signet. Five bands and six signet shapes share one workshop. The separate <a href="../jeweler-studio/">Jeweler Studio</a> has its own collection and request queue.</p>
+</div>
+</header>
+<article>
+<h2>Try the new collection</h2>
+<ul>
+<li><a href="./?view=artwork">Upload your own family crest</a>Choose a high-contrast PNG, JPEG, WebP or simple SVG. Set the ink threshold, resize, rotate and drag directly on the signet. Dark areas become recessed metal.</li>
+<li><a href="./?view=sample">Try the Moon &amp; Compass proof</a>Select Move art to position the mark and Angle to turn the ring. Review engraving shows the cut from above and at an angle. Save a private PNG or keep an editable design in this browser.</li>
+<li><a href="./?crest=mitsuba-aoi">Carve a family crest</a>Choose one of seven Kamon, adjust the scale, then inspect it from above. The engraving is cut into the face. These are new vector interpretations of the shop images.</li>
+<li><a href="./?view=dimensions#s=SignetShield&amp;m=bronze&amp;crest=takeda-bishi&amp;finish=Satin">Check the size of a shield</a>See measured front and side projections at a common scale. Compare the overall width with the inside diameter.</li>
+<li><a href="./?view=metal#s=SignetOctagon&amp;crest=rokumonsen&amp;m=gold&amp;finish=Matte">Compare surface finishes</a>Save the matte six-coin seal in Compare, change to polished, then compare the two. Designs also lets you save up to 12 rings in this browser.</li>
+<li><a href="./#s=WideBand&amp;x=Always&amp;m=bronze">Read the inscription</a>Choose Inscription to see the lettered edge. Switch to a pattern, adjust its spacing and undo to recover the lettering.</li>
+</ul>
+<h2>What goes to the bench</h2>
+<p>Catalog crests travel as editable SVGs. Customer images stay on the device until submission sends the engraving mask, placement and proof ID with the ring choices. The original file never leaves the device. A customer confirms permission and approves that version before requesting a quote. The desk records both confirmations and the time received. The portable ring file embeds the exact placed engraving.</p>
+<p>Use the proof ID to match the customer’s PNG with the casting sheet. A staff member can export Shopify draft variables after reviewing the completed build and entering a price. No order is sent automatically.</p>
+<h2>Revise a customer’s engraving</h2>
+<p>Open the <a href="./workshop.html">Kings of Alchemy workshop</a> with the owner’s Tailscale account. Brush over thin lines with Widen, remove specks, or fill small gaps. Choose Changes to see where you added or removed ink. The 3D preview keeps the original scale, placement and cut depth.</p>
+<p>Save a draft or create a private review link. The recipient has seven days to compare both rings in 3D and approve the revision or request changes. Only approved revisions update the bench files. The original remains available. Each link needs access to this Tailscale preview.</p>
+<h2>Next priorities</h2>
+<ol>
+<li><div><h3>Calibrate against cast samples</h3>
+<p>Begin with a polished silver hollyhock, a satin bronze shield and a matte plated octagon. Photograph each at the same angles as its 3D preview. Check legibility at small sizes, softness after finishing and the weight before and after polishing. The two botanical crests need particular attention.</p>
+<p><b>Release check</b> Confirm that the narrowest strokes survive finishing and that all three finishes are available on each metal. Mark which combinations the bench will sand cast. The current desk uses lost wax.</p></div></li>
+<li><div><h3>Open private reviews to customers outside Tailscale</h3>
+<p>Host the review page and its two customer endpoints on the shop domain. Keep the editor and inbox on the private network. Verify the recipient’s email before showing artwork or accepting a response.</p>
+<p><b>Release check</b> Try a customer invitation on a phone outside the network. Confirm that a forwarded link alone cannot reveal the artwork and that a replaced or expired link no longer works.</p></div></li>
+<li><div><h3>Price by the work involved</h3>
+<p>The private preview uses planned Kamon catalog prices at the next available half size for comparison only. Confirm labor, metal allowance, plating and engraving rates with the bench before giving a live range. Keep one-off artwork on manual review.</p>
+<p><b>Release check</b> A jeweler can explain the price, confirm the customer’s exact revision and send a draft order only after review.</p></div></li>
+<li><div><h3>Carry the seal onto pendants, then cuffs</h3>
+<p>Start with a matching pendant. Reuse the approved SVG and add a chain selector, a measured bail opening and a hanging view. Cuffs need wrist circumference, opening width and a check on the ends.</p>
+<p><b>Release check</b> Make a matching ring and pendant from one mark and verify a real chain can move freely through the bail.</p></div></li>
+<li><div><h3>Develop the jeweler collection separately</h3>
+<p>Give each participating jeweler their own branding, permitted settings, stone stock, rates and private inbox. In that collection, start with paired accents that have independent dimensions and colors. Verify every seat against its neighbors and the bore before offering more settings.</p></div></li>
+</ol>
+<footer>Both previews keep test requests apart from the live store. Use sample details. No email is sent. Before launch, check a real phone, Safari, keyboard entry, restoring shared links and slow connections.</footer>
+</article>
+</body>
+</html>

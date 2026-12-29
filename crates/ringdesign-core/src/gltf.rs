@@ -19,6 +19,12 @@ const MM_TO_M: f32 = 0.001;
 /// `base_color` is linear RGB 0..1 — the alloy's tint; metalness 1.0 and a
 /// polished roughness are what a cast-and-polished ring is.
 pub fn to_glb(mesh: &Mesh, name: &str, base_color: [f32; 3]) -> Vec<u8> {
+    to_glb_with_roughness(mesh, name, base_color, 0.22)
+}
+
+/// Export with a specified metal finish while preserving the default of [`to_glb`].
+pub fn to_glb_with_roughness(mesh: &Mesh, name: &str, base_color: [f32; 3], roughness: f32) -> Vec<u8> {
+    let roughness = if roughness.is_finite() { roughness.clamp(0.0, 1.0) } else { 0.22 };
     let ok = |i: u32| mesh.vertices.get(i as usize).map(|v| v.is_finite()).unwrap_or(false);
     let faces: Vec<&[u32; 3]> = mesh.faces.iter().filter(|f| f.iter().all(|&i| ok(i))).collect();
 
@@ -59,7 +65,7 @@ pub fn to_glb(mesh: &Mesh, name: &str, base_color: [f32; 3]) -> Vec<u8> {
 
     // --- JSON chunk -----------------------------------------------------------
     let json = format!(
-        r#"{{"asset":{{"version":"2.0","generator":"RingDesigner {} (mm scaled to m)"}},"scene":0,"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0,"name":{name:?}}}],"meshes":[{{"primitives":[{{"attributes":{{"POSITION":0,"NORMAL":1}},"indices":2,"material":0}}]}}],"materials":[{{"name":{name:?},"pbrMetallicRoughness":{{"baseColorFactor":[{r},{g},{b},1.0],"metallicFactor":1.0,"roughnessFactor":0.22}}}}],"buffers":[{{"byteLength":{blen}}}],"bufferViews":[{{"buffer":0,"byteOffset":0,"byteLength":{plen},"target":34962}},{{"buffer":0,"byteOffset":{normals_off},"byteLength":{plen},"target":34962}},{{"buffer":0,"byteOffset":{indices_off},"byteLength":{ilen},"target":34963}}],"accessors":[{{"bufferView":0,"componentType":5126,"count":{nv},"type":"VEC3","min":[{minx},{miny},{minz}],"max":[{maxx},{maxy},{maxz}]}},{{"bufferView":1,"componentType":5126,"count":{nv},"type":"VEC3"}},{{"bufferView":2,"componentType":5125,"count":{ni},"type":"SCALAR"}}]}}"#,
+        r#"{{"asset":{{"version":"2.0","generator":"RingDesigner {} (mm scaled to m)"}},"scene":0,"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0,"name":{name:?}}}],"meshes":[{{"primitives":[{{"attributes":{{"POSITION":0,"NORMAL":1}},"indices":2,"material":0}}]}}],"materials":[{{"name":{name:?},"pbrMetallicRoughness":{{"baseColorFactor":[{r},{g},{b},1.0],"metallicFactor":1.0,"roughnessFactor":{roughness}}}}}],"buffers":[{{"byteLength":{blen}}}],"bufferViews":[{{"buffer":0,"byteOffset":0,"byteLength":{plen},"target":34962}},{{"buffer":0,"byteOffset":{normals_off},"byteLength":{plen},"target":34962}},{{"buffer":0,"byteOffset":{indices_off},"byteLength":{ilen},"target":34963}}],"accessors":[{{"bufferView":0,"componentType":5126,"count":{nv},"type":"VEC3","min":[{minx},{miny},{minz}],"max":[{maxx},{maxy},{maxz}]}},{{"bufferView":1,"componentType":5126,"count":{nv},"type":"VEC3"}},{{"bufferView":2,"componentType":5125,"count":{ni},"type":"SCALAR"}}]}}"#,
         env!("CARGO_PKG_VERSION"),
         r = base_color[0],
         g = base_color[1],

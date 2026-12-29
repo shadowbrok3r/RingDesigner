@@ -4,7 +4,7 @@ use ringdesign_core::alpha::{AlphaLibrary, Procedural, BUILTIN_SIZE};
 use ringdesign_core::mesh::{BuildParams, Mesh, Vec3};
 use ringdesign_core::{gem::GemCut, metal, render, stones};
 use ringdesign_order::{
-    compose, Base, Config, StoneColor, ENGRAVING_MAX, MONOGRAM_MAX, PATTERNS, SIZE_RANGE, SOLITAIRE_CUTS,
+    compose_preview, crests, Base, Config, StoneColor, ENGRAVING_MAX, MONOGRAM_MAX, PATTERNS, SIZE_RANGE, SOLITAIRE_CUTS,
 };
 use serde::Serialize;
 use std::collections::HashMap;
@@ -20,13 +20,32 @@ pub const STONE_STRIDE: usize = 7;
 const DETAIL: [(usize, usize); 3] = [(160, 72), (288, 112), (720, 240)];
 /// The finished look of a ring with lettering or a pattern.
 const ORNATE: (usize, usize) = (1000, 336);
-/// The last pass on a face with letters, whose strokes cross the grid at a slant.
+/// The last pass on a face with lettering or a crest.
 const LETTERS: RefineParams = RefineParams { tolerance_mm: 0.006, normal_tolerance_deg: 14.0, base_cell_mm: 0.8, max_level: 5 };
 
 #[derive(Serialize)]
 pub struct Info {
     /// The choices as built, after anything the band cannot carry is dropped.
     pub config: Config,
+    /// The rows on the casting sheet, in the same order.
+    pub ordered: Vec<(&'static str, String)>,
+    /// True for the −Z face, false for +Z, absent when the ring has no edge inscription.
+    pub engraving_low: Option<bool>,
+    /// The side motif ends before the grooves on this split band.
+    pub pattern_below_split: bool,
+    /// The bench found lines or gaps below the casting detail floor.
+    pub fine_pattern: bool,
+    pub fine_crest: bool,
+    pub fine_lettering: bool,
+    pub fine_artwork: bool,
+    /// Diameter of the usable circle after allowing for the fillet and finishing.
+    pub artwork_diameter_mm: Option<f64>,
+    pub face_span_mm: f64,
+    pub artwork_proof: Option<String>,
+    /// The span of the actual engraving artwork at this face and scale.
+    pub crest_mm: Option<f64>,
+    /// Measured metal between adjacent row seats after rounding to whole stones.
+    pub bridge_mm: Option<f64>,
     pub label: &'static str,
     pub silver_g: f64,
     pub bronze_g: f64,
@@ -122,6 +141,7 @@ struct BaseCard {
     label: &'static str,
     blurb: &'static str,
     width: (f64, f64, f64),
+    strength: Option<[f64; 3]>,
     signet: bool,
     sides: bool,
     stones: bool,
@@ -141,7 +161,12 @@ struct Catalog {
     cuts: Vec<Named<GemCut>>,
     colors: Vec<(StoneColor, &'static str, [f32; 3])>,
     patterns: Vec<&'static str>,
+    crests: &'static [crests::Crest],
+    crest_scale: [u8; 3],
+    crest_revision: u8,
     size: (f64, f64),
+    /// US quarter size, inside diameter and circumference in millimeters.
+    measurements: Vec<(f64, f64, f64)>,
     engraving_max: usize,
     monogram_max: usize,
     default: Config,
@@ -156,6 +181,7 @@ fn catalog() -> Catalog {
                 label: b.label(),
                 blurb: b.blurb(),
                 width: b.width_mm(),
+                strength: b.strength().map(|(_, presets)| presets),
                 signet: b.signet().is_some(),
                 sides: b.has_sides(),
                 stones: b.takes_stones(),
@@ -166,7 +192,16 @@ fn catalog() -> Catalog {
         cuts: SOLITAIRE_CUTS.iter().map(|&c| Named { id: c, label: c.label() }).collect(),
         colors: StoneColor::ALL.iter().map(|&c| (c, c.label(), c.tint())).collect(),
         patterns: PATTERNS.iter().map(|p| p.0).collect(),
+        crests: crests::ALL,
+        crest_scale: crests::SCALE,
+        crest_revision: crests::REVISION,
         size: SIZE_RANGE,
+        measurements: ((SIZE_RANGE.0 * 4.0) as u32..=(SIZE_RANGE.1 * 4.0) as u32)
+            .map(|quarter| {
+                let s = ringdesign_core::RingSize::new(f64::from(quarter) / 4.0);
+                (s.0, s.inner_diameter_mm(), s.inner_circumference_mm())
+            })
+            .collect(),
         engraving_max: ENGRAVING_MAX,
         monogram_max: MONOGRAM_MAX,
         default: Config::default(),
@@ -175,12 +210,20 @@ fn catalog() -> Catalog {
 
 impl Studio {
     pub fn model(&mut self, cfg: Config, detail: usize) -> anyhow::Result<RingModel> {
+        cfg.validate_artwork()?;
         let cfg = cfg.sanitized();
-        let ornate = cfg.pattern.is_some() || !cfg.monogram.is_empty() || !cfg.engraving.is_empty();
-        let (theta_steps, profile_steps) = if ornate && detail >= 2 { ORNATE } else { DETAIL[detail.min(DETAIL.len() - 1)] };
-        let d = compose(&cfg);
-        d.bake_texts(&mut self.lib);
-        let ring = render::finished(&d, &self.lib, BuildParams { theta_steps, profile_steps, refine: (detail > 2 && cfg.has_letters()).then_some(LETTERS), ..Default::default() })?;
+        let ornate = cfg.pattern.is_some() || cfg.has_face_artwork() || !cfg.engraving.is_empty();
+        let (theta_steps, profile_steps) = if ornate && detail >= 2 {
+            ORNATE
+        } else if detail == 1 && cfg.artwork.is_some() {
+            // A top-view close-up during drag needs more samples than a bare band.
+            (512, 192)
+        } else {
+            DETAIL[detail.min(DETAIL.len() - 1)]
+        };
+        let mut d = compose_preview(&cfg, &mut self.lib);
+        d.bake_all(&mut self.lib);
+        let ring = render::finished(&d, &self.lib, BuildParams { theta_steps, profile_steps, refine: (detail > 2 && cfg.has_face_artwork()).then_some(LETTERS), ..Default::default() })?;
         let report = stones::report(&d, 0.0);
         let count = report.as_ref().map_or(0, |r| r.stone_count as usize);
 
@@ -190,7 +233,47 @@ impl Studio {
 
         let weights = metal::metal_table(ring.metal.volume_mm3());
         let grams = |name: &str| weights.iter().find(|w| w.metal == name).map_or(0.0, |w| w.grams);
+        // Match the quote desk's wax report, including on plain patterned bands.
+        // Leave thumbnails and slider previews free of texture measurements.
+        let mut fine_pattern = false;
+        let mut fine_crest = false;
+        let mut fine_lettering = false;
+        let mut fine_artwork = false;
+        if detail >= 2 && ornate {
+            ringdesign_core::castability::CastProcess::LostWax.apply(&mut d.draft);
+            for finding in ringdesign_core::dfm::findings_in(&d, &self.lib) {
+                match d.layers.layers.get(finding.layer).map(|e| &e.layer) {
+                    Some(ringdesign_core::field::Layer::Tiling(_)) => fine_pattern = true,
+                    Some(ringdesign_core::field::Layer::Decals(layer)) if layer.on_face && cfg.artwork.is_some() => fine_artwork = true,
+                    Some(ringdesign_core::field::Layer::Decals(layer)) if layer.on_face && cfg.crest.is_some() => fine_crest = true,
+                    Some(ringdesign_core::field::Layer::Decals(_)) => fine_lettering = true,
+                    _ => {}
+                }
+            }
+        }
         let info = Info {
+            fine_pattern,
+            fine_crest,
+            fine_lettering,
+            fine_artwork,
+            artwork_diameter_mm: cfg.artwork_diameter_mm(),
+            face_span_mm: d.shank.head.length_mm.max(d.profile.width_mm),
+            artwork_proof: if detail >= 2 { cfg.artwork_proof() } else { None },
+            crest_mm: d.layers.layers.iter().find_map(|entry| match &entry.layer {
+                ringdesign_core::field::Layer::Decals(layer) if layer.on_face && cfg.crest.is_some() => {
+                    layer.decals.first().map(|decal| decal.size_mm)
+                }
+                _ => None,
+            }),
+            bridge_mm: report.as_ref().and_then(|r| r.seats.iter().find_map(|s| s.bridge_mm)),
+            ordered: cfg.ordered(),
+            pattern_below_split: cfg.pattern_below_split(),
+            engraving_low: d.layers.layers.iter().find_map(|entry| match &entry.layer {
+                ringdesign_core::field::Layer::Decals(layer) if layer.alpha == "Engraving" => {
+                    layer.decals.first().map(|decal| !decal.flip)
+                }
+                _ => None,
+            }),
             label: cfg.base.label(),
             silver_g: grams("Silver 925"),
             bronze_g: grams("Bronze"),

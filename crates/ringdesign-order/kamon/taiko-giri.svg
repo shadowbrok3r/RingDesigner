@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 240 240">
+  <circle cx="120" cy="120" r="112" stroke="black" stroke-width="8" fill="none"/>
+  <defs>
+    <g id="taiko-small">
+      <path d="M0 0Q-11 13 0 23Q11 13 0 0ZM-18 11Q-21 26 -3 30Q-3 18 -18 11ZM18 11Q21 26 3 30Q3 18 18 11ZM-20 28Q-20 42 -3 46Q-3 34 -20 28ZM20 28Q20 42 3 46Q3 34 20 28Z"/>
+      <path d="M0 17V52" stroke="black" stroke-width="4"/>
+    </g>
+    <g id="taiko-half">
+      <use xlink:href="#taiko-small" x="75" y="55"/>
+      <path d="M72 99Q81 95 88 105L75 112L62 105Q66 101 72 99Z
+               M91 108Q97 116 95 126L82 130L79 116Z
+               M59 108L72 116L57 128L43 125Z
+               M75 119L78 132L58 142L59 132Z
+               M40 129L52 132L40 143L30 141Q32 136 40 129Z
+               M54 137L53 145L40 154L41 148Z
+               M29 145L36 147L35 156Q24 161 29 145Z"/>
+      <path d="M117 112Q93 108 99 131L117 123Z
+               M117 128L100 136L103 151L117 143Z
+               M117 148L104 156L106 171L117 164Z
+               M117 169L107 176Q109 190 117 190Z"/>
+    </g>
+  </defs>
+  <use xlink:href="#taiko-small" x="120" y="39"/>
+  <path d="M120 86V108" stroke="black" stroke-width="4"/>
+  <path d="M99 84Q99 99 117 103Q117 90 99 84ZM141 84Q141 99 123 103Q123 90 141 84Z"/>
+  <use xlink:href="#taiko-half"/>
+  <use xlink:href="#taiko-half" transform="translate(240 0) scale(-1 1)"/>
+</svg>

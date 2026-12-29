@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 240 240">
+  <circle cx="120" cy="120" r="112" stroke="black" stroke-width="8" fill="none"/>
+  <defs>
+    <g id="aoi-half">
+      <path d="M120 45C107 21 78 22 65 42C42 77 83 90 120 114"
+            fill="none" stroke="black" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M109 45C89 37 78 53 68 58Q76 39 109 45Z
+               M108 51Q81 56 70 72Q88 69 108 51Z
+               M110 56C88 75 88 66 82 83Q96 79 110 56Z
+               M112 61Q94 84 99 93Q109 86 112 61Z
+               M113 76L105 97L112 101Z"/>
+      <path d="M110 42C106 32 93 35 98 40M94 34Q80 32 75 42" fill="none" stroke="black" stroke-width="3.5" stroke-linecap="round"/>
+    </g>
+    <g id="aoi-leaf">
+      <use xlink:href="#aoi-half"/>
+      <use xlink:href="#aoi-half" transform="translate(240 0) scale(-1 1)"/>
+      <path d="M120 45C114 55 115 89 120 112C125 89 126 55 120 45Z"/>
+    </g>
+  </defs>
+  <use xlink:href="#aoi-leaf"/>
+  <use xlink:href="#aoi-leaf" transform="rotate(120 120 120)"/>
+  <use xlink:href="#aoi-leaf" transform="rotate(240 120 120)"/>
+</svg>

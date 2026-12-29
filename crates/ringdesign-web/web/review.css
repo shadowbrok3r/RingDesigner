@@ -1,0 +1,130 @@
+@font-face{font-family:Grenze;src:url("fonts/grenze-gotisch.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Alegreya;src:url("fonts/alegreya-sans-400.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Alegreya;src:url("fonts/alegreya-sans-500.woff2") format("woff2");font-weight:500;font-display:swap}
+:root {
+  color-scheme:dark; --glass:#12191c; --line:#303c40; --bright:#ecf1f2; --dim:#b3c0c5;
+  --accent:#65e4e9; --wash:#103035; --pad:clamp(20px,3vw,64px); --head:68px;
+  font:400 18px/1.36 Alegreya,sans-serif; font-variant-numeric:lining-nums tabular-nums;
+  background:#06090b; color:var(--bright); -webkit-text-size-adjust:100%;
+}
+[data-shop=jeweler] { --accent:#eccb96; --wash:#342b1f }
+[data-shop=jeweler] .brand img { filter:grayscale(1) sepia(.75) }
+* { box-sizing:border-box }
+[hidden] { display:none!important }
+body,h1,h2,p,figure { margin:0 }
+button,textarea,input { font:inherit; color:inherit; accent-color:var(--accent) }
+button { display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:0 12px; min-height:44px; min-width:44px; background:none; border:0; border-radius:5px; cursor:pointer }
+button:disabled,input:disabled { cursor:default; opacity:.44 }
+button:enabled:hover { background:var(--glass); color:var(--accent) }
+:focus-visible { outline:2px solid var(--accent); outline-offset:3px }
+svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round }
+header,.brand,.privacy,.controls,.map-head,.legend,.legend span { display:flex; align-items:center; gap:9px }
+header { min-height:var(--head); padding:9px var(--pad); justify-content:space-between; border-bottom:1px solid var(--line) }
+.brand { font:560 1.8rem/1 Grenze,Georgia,serif }
+.privacy { color:var(--dim) }
+.privacy svg { color:var(--accent); width:17px }
+h1,h2 { font:470 clamp(2.3rem,3.6vw,4rem)/1.08 Grenze,Georgia,serif }
+h2 { font-size:2rem }
+#notice {
+  min-height:calc(100svh - var(--head)); display:grid; align-content:center; justify-items:center; text-align:center;
+  padding:var(--pad); gap:16px; background:radial-gradient(ellipse at center,#17272d,transparent 63%);
+}
+#notice p { max-width:40ch; color:var(--dim) }
+#retry { border:1px solid var(--accent); color:var(--accent) }
+#review { display:grid; grid-template-columns:minmax(0,1fr) clamp(355px,31vw,510px); min-height:calc(100svh - var(--head)) }
+.bench { display:flex; flex-direction:column; padding:var(--pad) 0 30px; background:#080c0e; min-width:0 }
+.intro { text-align:center; padding:0 12px }
+#ring { color:var(--dim); margin-top:9px; font-size:1.1rem }
+.pair { position:relative; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); flex:auto; align-content:center; padding:22px 0 24px }
+figure { position:relative; text-align:center }
+figure+figure { box-shadow:inset 1px 0 var(--line) }
+figcaption { font-size:1.25rem; font-weight:500; padding:0 6px 12px }
+figcaption span { display:block; font-size:.8rem; font-weight:400; color:var(--dim); letter-spacing:.07em }
+figure+figure figcaption,td:last-child,th:last-child,strong { color:var(--accent); font-weight:500 }
+.pair canvas {
+  position:relative; z-index:1; width:100%; height:clamp(255px,min(34vw,48svh),690px); display:block;
+  cursor:grab; touch-action:none; outline-offset:-4px;
+}
+figure::before {
+  content:""; position:absolute; inset:65px 2px 0;
+  background:radial-gradient(ellipse at 50% 45%,#233339,#11191d 47%,#080c0e 72%);
+}
+.pair canvas:active { cursor:grabbing }
+figure::after {
+  content:""; pointer-events:none; position:absolute; inset:65px 4% 0;
+  background:center/contain no-repeat url("dial.svg"); opacity:.12;
+}
+[data-shop=jeweler] figure::before { background:radial-gradient(ellipse at 50% 45%,#34302e,#151516 47%,#080c0e 72%) }
+[data-shop=jeweler] figure::after { display:none }
+#loading { position:absolute; z-index:2; bottom:0; left:50%; transform:translateX(-50%); width:max-content; max-width:95%; text-align:center; color:var(--accent); padding:4px 16px; background:#080c0eee }
+.controls { justify-content:center; gap:clamp(12px,2.5vw,40px); margin-top:20px; flex-wrap:wrap }
+.controls div { display:flex; padding:3px; border:1px solid var(--line); border-radius:7px }
+.controls div button { padding-inline:14px }
+.controls div button[aria-pressed=true] { color:var(--accent); background:var(--wash) }
+#reset { min-width:66px; padding:0 5px }
+#help,.hint,#expiry,#limit,dialog p { color:var(--dim); font-size:.91rem }
+#help { text-align:center; padding:16px var(--pad) 0 }
+.report { min-width:0; background:#101517; padding:var(--pad) clamp(20px,2.1vw,44px); border-left:1px solid var(--line); overflow-wrap:anywhere }
+#message { white-space:pre-line; border-left:2px solid var(--accent); margin-top:18px; padding-left:15px }
+table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:.95rem; margin:24px 0 }
+caption { text-align:left; font-weight:500; font-size:1.08rem; padding-bottom:8px }
+th,td { text-align:right; font-weight:400; padding:8px 0 8px 7px; border-bottom:1px solid var(--line) }
+th:first-child { width:30%; padding-left:0; text-align:left; color:var(--dim) }
+thead th { font-size:.92rem; color:var(--dim) }
+td:last-child { color:inherit; font-weight:400 }
+.changed td:last-child { color:var(--accent); font-weight:500 }
+#decision button { width:100% }
+#confirm label { display:flex; align-items:start; gap:11px; cursor:pointer }
+#accept { margin:2px 0; width:21px; height:21px; flex:none }
+.primary { background:var(--accent); font-weight:500; font-size:1.06rem; color:#061012; margin:18px 0 5px; min-height:50px }
+.primary:enabled:hover { background:var(--accent); color:#061012; filter:brightness(1.12) }
+textarea { resize:vertical; width:100%; padding:12px; border:1px solid #52646b; border-radius:5px; margin-top:10px; background:#080c0e }
+#limit { text-align:right }
+#response { border-left:2px solid var(--accent); padding-left:12px; margin:16px 0 }
+.hint { margin:12px 0 }
+#expiry { margin-top:20px; border-top:1px solid var(--line); padding-top:15px }
+dialog { color:inherit; background:#101517; width:min(620px,96vw); border:1px solid var(--line); border-radius:8px; padding:clamp(16px,2vw,30px) }
+dialog::backdrop { background:#010407db }
+.map-head { justify-content:space-between }
+#delta { display:block; width:min(100%,53svh); height:auto; margin:18px auto; border-radius:50%; border:1px solid var(--line); background:#06090b }
+.legend { justify-content:center; flex-wrap:wrap; gap:8px 20px; margin-bottom:16px }
+.legend span::before { content:""; width:11px; height:11px; border-radius:50%; background:#8c999e }
+.legend span:first-child::before { background:#ffbc7b }
+.legend span:last-child::before { background:#65e4e9 }
+@media (min-width:981px) {
+  .bench { position:sticky; top:0; align-self:start; height:max(650px,calc(100svh - var(--head))) }
+}
+@media (max-width:980px) {
+  #review { display:block }
+  .report { border-left:0; border-top:1px solid var(--line); padding:26px max(20px,calc(50% - 300px)) max(32px,env(safe-area-inset-bottom)) }
+  .pair canvas { height:clamp(170px,47vw,430px) }
+  #help span { display:none }
+  .bench { padding-bottom:21px }
+}
+@media (max-width:560px) {
+  :root { --head:54px; --pad:14px; font-size:17px }
+  .brand { gap:5px; font-size:1.37rem }
+  .brand img { width:26px; height:26px }
+  .privacy { gap:4px; font-size:.86rem }
+  h1 { font-size:1.97rem }
+  h2 { font-size:1.8rem }
+  #ring { font-size:.96rem; margin-top:6px }
+  .pair { padding:15px 0 }
+  .pair canvas { height:55vw }
+  figcaption { padding-bottom:0; font-size:1.13rem }
+  figcaption span { font-size:.75rem }
+  figure::before,figure::after { top:44px }
+  .controls { margin-top:6px; gap:6px 12px }
+  .controls div button { padding-inline:8px }
+  #overlay { order:3; flex-basis:100%; min-height:40px }
+  #help { padding-top:6px; font-size:.86rem }
+  .report { padding-top:20px }
+  .legend { font-size:.91rem; gap:6px 10px }
+  .legend span { gap:5px }
+}
+@media (max-width:360px) {
+  .privacy svg { display:none }
+  .brand { font-size:1.22rem }
+  .controls { gap:6px }
+  #reset { min-width:50px }
+}

@@ -28,6 +28,16 @@ const PACKED: &[&str] = &["ring.stl", "ring.glb"];
 /// Builds a request gets before it is given up on.
 const TRIES: u32 = 3;
 
+/// The customer's confirmations for one specific design. Only the desk
+/// supplies the timestamp, after matching the proof against the saved choices.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ArtworkApproval {
+    pub proof: String,
+    pub rights: bool,
+    pub placement: bool,
+    pub approved_at: chrono::DateTime<chrono::Utc>,
+}
+
 /// What a visitor sent.
 #[derive(Clone, Debug, Default)]
 pub struct Request {
@@ -35,6 +45,7 @@ pub struct Request {
     pub email: String,
     pub notes: String,
     pub config: Config,
+    pub approval: Option<ArtworkApproval>,
     pub design: String,
     pub submission: String,
     pub suspect: bool,
@@ -48,6 +59,8 @@ pub struct Quote {
     pub email: String,
     pub notes: String,
     pub config: Config,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approval: Option<ArtworkApproval>,
     /// The page address fragment that reopens the design.
     pub design: String,
     /// The page's own number for this press of the button; a repeat is the same request.
@@ -65,15 +78,46 @@ pub enum Files {
     Failed,
 }
 
+struct Receipt {
+    reference: String,
+    proof: Option<String>,
+}
+
+impl Quote {
+    fn receipt(self) -> (String, Receipt) {
+        (self.submission, Receipt { reference: self.reference, proof: self.approval.map(|a| a.proof) })
+    }
+
+    /// A queued request may be picked up by a later build of the designer.
+    pub fn approval_matches(&self) -> bool {
+        match &self.approval {
+            Some(a) => a.rights && a.placement && self.config.artwork_proof().as_deref() == Some(a.proof.as_str()),
+            None => self.config.artwork.is_none(),
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct DifferentArtwork;
+
+impl std::fmt::Display for DifferentArtwork {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("This request was already used for a different design. Review your artwork and start a new request.")
+    }
+}
+
+impl std::error::Error for DifferentArtwork {}
+
 pub struct Store {
-    root: PathBuf,
-    /// References by submission number.
-    sent: Mutex<HashMap<String, String>>,
+    pub(crate) shop: crate::Shop,
+    pub(crate) root: PathBuf,
+    /// Only the receipt stays in memory, never the uploaded mask.
+    sent: Mutex<HashMap<String, Receipt>>,
     /// Disk space builds leave alone, bytes.
     keep_free: u64,
 }
 
-fn private_write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub(crate) fn private_write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let part = path.with_extension("part");
     let mut f = fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&part)?;
     f.write_all(bytes)?;
@@ -83,7 +127,7 @@ fn private_write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 
 /// Whether text could be a reference this store made.
 pub fn is_reference(s: &str) -> bool {
-    s.len() == 8 && s.starts_with("KA-") && s[3..].bytes().all(|b| ALPHABET.contains(&b))
+    s.len() == 8 && (s.starts_with("KA-") || s.starts_with("JS-")) && s[3..].bytes().all(|b| ALPHABET.contains(&b))
 }
 
 const ALPHABET: &[u8; 32] = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -91,14 +135,14 @@ const ALPHABET: &[u8; 32] = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 impl Store {
     pub fn open(root: PathBuf, keep_free: u64) -> anyhow::Result<Self> {
         fs::DirBuilder::new().recursive(true).mode(0o700).create(&root).with_context(|| format!("opening {}", root.display()))?;
-        let store = Self { root, sent: Mutex::default(), keep_free };
-        let sent = store.list().into_iter().filter(|q| !q.submission.is_empty()).map(|q| (q.submission, q.reference)).collect();
+        let store = Self { shop: crate::Shop::Kings, root, sent: Mutex::default(), keep_free };
+        let sent = store.list().into_iter().filter(|q| !q.submission.is_empty()).map(Quote::receipt).collect();
         Ok(Self { sent: Mutex::new(sent), ..store })
     }
 
-    /// The reference a submission already has.
-    pub fn known(&self, submission: &str) -> Option<String> {
-        self.sent.lock().unwrap_or_else(|e| e.into_inner()).get(submission).cloned()
+    /// A retry can skip the rate limit. Only save can return its reference.
+    pub fn known(&self, submission: &str) -> bool {
+        self.sent.lock().unwrap_or_else(|e| e.into_inner()).contains_key(submission)
     }
 
     /// Whether builds are waiting for disk space.
@@ -110,27 +154,35 @@ impl Store {
     pub fn save(&self, ask: Request) -> anyhow::Result<(String, bool)> {
         let mut sent = self.sent.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(r) = sent.get(&ask.submission) {
-            return Ok((r.clone(), false));
+            // Check under the same lock as insertion, including concurrent retries
+            // and attempts to reuse an upload's submission without its artwork.
+            if r.proof.as_deref() != ask.approval.as_ref().map(|a| a.proof.as_str()) {
+                return Err(DifferentArtwork.into());
+            }
+            return Ok((r.reference.clone(), false));
         }
-        let Request { name, email, notes, config, design, submission, suspect } = ask;
+        let Request { name, email, notes, config, approval, design, submission, suspect } = ask;
         for _ in 0..16 {
             let mut raw = [0u8; 5];
             getrandom::fill(&mut raw).map_err(|e| anyhow::anyhow!("no randomness: {e}"))?;
-            let reference = format!("KA-{}", raw.map(|b| ALPHABET[b as usize % 32] as char).iter().collect::<String>());
+            let prefix = if self.shop == crate::Shop::Jeweler { "JS" } else { "KA" };
+            let reference = format!("{prefix}-{}", raw.map(|b| ALPHABET[b as usize % 32] as char).iter().collect::<String>());
             let dir = self.root.join(&reference);
             match fs::DirBuilder::new().mode(0o700).create(&dir) {
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
                 other => other?,
             }
-            let q = Quote { reference, received: chrono::Utc::now(), name, email, notes, config, design, submission, suspect };
+            let q = Quote { reference, received: chrono::Utc::now(), name, email, notes, config, approval, design, submission, suspect };
             if let Err(e) = private_write(&dir.join("quote.json"), &serde_json::to_vec_pretty(&q)?) {
                 let _ = fs::remove_dir_all(&dir);
                 return Err(e.into());
             }
+            let reference = q.reference.clone();
             if !q.submission.is_empty() {
-                sent.insert(q.submission, q.reference.clone());
+                let (submission, receipt) = q.receipt();
+                sent.insert(submission, receipt);
             }
-            return Ok((q.reference, true));
+            return Ok((reference, true));
         }
         anyhow::bail!("no free reference")
     }
@@ -139,7 +191,8 @@ impl Store {
         if !is_reference(reference) {
             return None;
         }
-        serde_json::from_slice(&fs::read(self.root.join(reference).join("quote.json")).ok()?).ok()
+        let quote: Quote = serde_json::from_slice(&fs::read(self.root.join(reference).join("quote.json")).ok()?).ok()?;
+        (quote.reference == reference).then_some(quote)
     }
 
     /// Every request, newest first.
@@ -150,8 +203,56 @@ impl Store {
         all
     }
 
+    /// Read the accepted choices and their output folder as a single snapshot.
+    /// Never fall back to the original if a revision record is damaged.
+    pub fn bench(&self, reference: &str) -> Option<Bench> {
+        let original = self.get(reference)?;
+        let history = crate::revision::History::load(self, &original).ok()?;
+        let (chosen, revision) = history.accepted(&original).ok()?;
+        Some(self.bundle(chosen, revision))
+    }
+
+    pub(crate) fn bundle(&self, quote: Quote, revision: u32) -> Bench {
+        let mut dir = self.root.join(&quote.reference);
+        if revision > 0 {
+            dir.push(format!("revision-{revision}"));
+        }
+        Bench { quote, revision, dir }
+    }
+
     pub fn files(&self, reference: &str) -> Files {
-        let dir = self.root.join(reference);
+        self.bench(reference).map_or(Files::Failed, |b| b.files())
+    }
+
+    #[cfg(test)]
+    fn failure(&self, reference: &str) -> String {
+        self.bench(reference).unwrap().failure()
+    }
+
+    pub fn file(&self, reference: &str, name: &str) -> Option<(Vec<u8>, &'static str)> {
+        self.bench(reference)?.file(name)
+    }
+
+    fn build(&self, reference: &str, params: &OrderParams) -> anyhow::Result<()> {
+        let Some(bench) = self.bench(reference) else { return Ok(()) };
+        if bench.files() != Files::Building {
+            return Ok(());
+        }
+        bench.build(params)
+    }
+}
+
+/// Revision zero is the original submission. Later approvals each get
+/// their own directory, even if the previous build is still in progress.
+pub struct Bench {
+    pub quote: Quote,
+    pub revision: u32,
+    dir: PathBuf,
+}
+
+impl Bench {
+    pub fn files(&self) -> Files {
+        let dir = &self.dir;
         if dir.join("failed.txt").exists() {
             Files::Failed
         } else if dir.join("ready").exists() {
@@ -161,16 +262,16 @@ impl Store {
         }
     }
 
-    pub fn failure(&self, reference: &str) -> String {
-        fs::read_to_string(self.root.join(reference).join("failed.txt")).unwrap_or_default()
+    pub fn failure(&self) -> String {
+        fs::read_to_string(self.dir.join("failed.txt")).unwrap_or_default()
     }
 
-    pub fn file(&self, reference: &str, name: &str) -> Option<(Vec<u8>, &'static str)> {
+    pub fn file(&self, name: &str) -> Option<(Vec<u8>, &'static str)> {
         let (_, kind) = FILES.iter().find(|(n, _)| *n == name)?;
-        if !is_reference(reference) {
+        if self.files() != Files::Ready || !self.quote.approval_matches() {
             return None;
         }
-        let dir = self.root.join(reference);
+        let dir = &self.dir;
         if !PACKED.contains(&name) {
             return Some((fs::read(dir.join(name)).ok()?, kind));
         }
@@ -180,16 +281,21 @@ impl Store {
     }
 
     /// Builds one request's files and marks how it went.
-    fn build(&self, reference: &str, params: &OrderParams) -> anyhow::Result<()> {
-        let Some(q) = self.get(reference) else { return Ok(()) };
-        let dir = self.root.join(reference);
+    fn build(self, params: &OrderParams) -> anyhow::Result<()> {
+        let mut q = self.quote;
+        let dir = self.dir;
+        fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir)?;
+        let reference = if self.revision == 0 { q.reference.clone() } else { format!("{} / revision {}", q.reference, self.revision) };
+        q.config = Config { customer: q.name.clone(), ..q.config }.sanitized();
+        if !q.approval_matches() {
+            return Ok(private_write(&dir.join("failed.txt"), b"the saved artwork does not match the approved design")?);
+        }
         let tries = fs::read_to_string(dir.join("tries")).ok().and_then(|t| t.parse().ok()).unwrap_or(0u32);
         if tries >= TRIES {
             return Ok(private_write(&dir.join("failed.txt"), b"the build stopped every time it was tried")?);
         }
         private_write(&dir.join("tries"), (tries + 1).to_string().as_bytes())?;
-        let cfg = Config { customer: q.name.clone(), ..q.config }.sanitized();
-        let made = std::panic::catch_unwind(|| order_files(&cfg, params, Some(reference))).unwrap_or_else(|_| Err(anyhow::anyhow!("the ring engine stopped on this design")));
+        let made = std::panic::catch_unwind(|| order_files(&q.config, params, Some(&reference))).unwrap_or_else(|_| Err(anyhow::anyhow!("the ring engine stopped on this design")));
         match made {
             Ok(files) => {
                 for (name, bytes) in files {
@@ -208,14 +314,6 @@ impl Store {
         Ok(())
     }
 
-    /// Removes what an interrupted build left; the request itself stays.
-    fn clear(&self, reference: &str) {
-        for e in fs::read_dir(self.root.join(reference)).into_iter().flatten().flatten() {
-            if !["quote.json", "tries"].iter().any(|n| e.file_name() == *n) {
-                let _ = fs::remove_file(e.path());
-            }
-        }
-    }
 }
 
 /// Builds files one ring at a time, starting with any left unfinished.
@@ -234,7 +332,8 @@ pub fn start_builder(store: Arc<Store>) -> mpsc::UnboundedSender<String> {
                 }
                 let Err(e) = store.build(&reference, &OrderParams::WAX) else { break };
                 eprintln!("{reference}: {e:#}");
-                store.clear(&reference);
+                // Retry in place. All outputs are written atomically and stay
+                // unavailable until the final ready marker. Never clear history.
                 std::thread::sleep(Duration::from_secs(20));
             }
         }

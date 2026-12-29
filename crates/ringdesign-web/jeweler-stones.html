@@ -1,0 +1,29 @@
+        <section id="stone-section" aria-label="Stones" hidden>
+          <div class="options">
+            <fieldset class="row" aria-label="Stone layout">
+              <label><input type="radio" name="stone" value="none" checked>None</label>
+              <label><input type="radio" name="stone" value="one">Solitaire</label>
+              <label id="row-option"><input type="radio" name="stone" value="row">Eternity</label>
+            </fieldset>
+            <div id="stone-more" hidden>
+              <fieldset class="row" id="coverage"><legend>Stone coverage</legend>
+                <label><input type="radio" name="coverage" value="Half">Half</label>
+                <label><input type="radio" name="coverage" value="ThreeQuarter">Three-quarter</label>
+                <label><input type="radio" name="coverage" value="Full">Full</label>
+              </fieldset>
+              <fieldset class="row" id="row-spacing"><legend>Stone spacing</legend>
+                <label><input type="radio" name="rowSpacing" value="Standard">Standard</label>
+                <label><input type="radio" name="rowSpacing" value="Open">Open</label>
+              </fieldset>
+              <p class="hint" id="old-row" hidden>This saved row uses the original spacing. Editing it will allow more metal between stones and may change the count.</p>
+              <fieldset class="row" id="cuts"><legend>Cut</legend></fieldset>
+              <fieldset class="row" id="settings"><legend>Setting</legend>
+                <label><input type="radio" name="setting" value="claws" checked>Prongs</label>
+                <label><input type="radio" name="setting" value="collar">Bezel</label>
+              </fieldset>
+              <fieldset class="row" id="colors"><legend>Stone color</legend></fieldset>
+              <label class="opt">Stone size <output id="gem-out" for="gem"></output><input type="range" id="gem" step="0.5"><span class="hint" id="stone-count"></span></label>
+              <p class="hint">We confirm the gemstone and price in your quote. We usually source lab-grown stones. You can request natural stones in the notes.</p>
+            </div>
+          </div>
+        </section>
