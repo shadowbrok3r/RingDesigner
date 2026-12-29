@@ -206,7 +206,7 @@ impl Writer {
                     scalar(c.half_angle)
                 ))
             }
-            Surface::Nurbs(s) => {
+            Surface::Nurbs(s) | Surface::Offset(cadkernel::brep::OffsetSurface { approximation: s, .. }) => {
                 let (u, v) = s.degrees();
                 let rows = s
                     .control_points()
